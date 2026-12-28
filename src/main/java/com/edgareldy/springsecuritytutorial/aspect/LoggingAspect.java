@@ -117,6 +117,7 @@ public class LoggingAspect {
                 || lower.contains("jti") || lower.contains("secret")
                 || lower.contains("otp")
                 // Personal data: logs are kept and shared far more widely than the database.
-                || lower.contains("email");
+                || lower.contains("email")
+                || lower.endsWith("firstname") || lower.endsWith("lastname");
     }
 }
