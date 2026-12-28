@@ -41,6 +41,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         Instant now = Instant.now();
         refreshTokenRepository.save(RefreshToken.builder()
                 .user(user)
+                .tokenVersion(user.getTokenVersion())
                 .tokenHash(hash(rawToken))
                 .createdAt(now)
                 .expiresAt(now.plusMillis(refreshExpirationMs))
@@ -56,6 +57,10 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         refreshTokenRepository.delete(refreshToken);
         if (refreshToken.getExpiresAt().isBefore(Instant.now())) {
             throw new InvalidTokenException("Refresh token expired");
+        }
+        // A login racing a password change can save a token after the revocation.
+        if (refreshToken.getTokenVersion() != refreshToken.getUser().getTokenVersion()) {
+            throw new InvalidTokenException("Invalid refresh token");
         }
         return refreshToken.getUser();
     }

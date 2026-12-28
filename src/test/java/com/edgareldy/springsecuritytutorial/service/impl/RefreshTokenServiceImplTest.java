@@ -87,4 +87,13 @@ class RefreshTokenServiceImplTest {
 
         verify(refreshTokenRepository, never()).delete(any());
     }
+
+    @Test
+    void _05_ShouldThrow_WhenThePasswordChangedSinceTheTokenWasIssued() {
+        user.setTokenVersion(1);
+        RefreshToken token = RefreshToken.builder().user(user).expiresAt(Instant.now().plus(1, ChronoUnit.HOURS)).build();
+        when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.of(token));
+
+        assertThatThrownBy(() -> service.consume("raw-token")).isInstanceOf(InvalidTokenException.class);
+    }
 }
