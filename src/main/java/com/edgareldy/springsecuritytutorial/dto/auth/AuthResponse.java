@@ -9,6 +9,9 @@ package com.edgareldy.springsecuritytutorial.dto.auth;
  * Project : spring-security-tutorial
  */
 public record AuthResponse(
-        String token
+        String token,
+        @JsonProperty("token_type") String tokenType,
+        @JsonProperty("refresh_token") String refreshToken,
+        @JsonProperty("expires_in") long expiresIn
 ) {
 }
