@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 
 /**
- * Payload accepted by {@code POST /api/auth/reset-password}.
+ * Payload accepted by {@code POST /api/v1/auth/reset-password}.
  * <p>
  * Created by edgar.muhamyangabo on 7/10/26
  * Author : edgar.muhamyangabo
