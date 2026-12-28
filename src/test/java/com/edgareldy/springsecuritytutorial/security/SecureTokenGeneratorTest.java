@@ -38,4 +38,9 @@ class SecureTokenGeneratorTest {
 
         assertThat(allUrlSafe).isTrue();
     }
+
+    @Test
+    void _04_ShouldReturnOnlyDigits_WhenACodeIsGenerated() {
+        assertThat(generator.generateOtp(6)).matches("\\d{6}");
+    }
 }
