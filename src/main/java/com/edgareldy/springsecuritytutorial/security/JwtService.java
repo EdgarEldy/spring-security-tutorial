@@ -28,6 +28,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtService {
 
+    /** Claim compared with the user token version on every request. */
+    public static final String VERSION_CLAIM = "ver";
+
     private final SecretKey key;
     private final long expirationMs;
     private final SecureTokenGenerator secureTokenGenerator;
@@ -56,10 +59,15 @@ public class JwtService {
                 .id(secureTokenGenerator.generate())
                 .claim("roles", roles)
                 .claim("permissions", permissions)
+                .claim(VERSION_CLAIM, user.getTokenVersion())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expirationMs)))
                 .signWith(key)
                 .compact();
+    }
+
+    public long getExpirationSeconds() {
+        return expirationMs / 1000;
     }
 
     public String extractUsername(String token) {
