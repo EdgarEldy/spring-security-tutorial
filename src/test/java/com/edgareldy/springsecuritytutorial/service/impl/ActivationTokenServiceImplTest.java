@@ -1,5 +1,7 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import static org.mockito.Mockito.inOrder;
+import org.mockito.InOrder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -121,6 +123,17 @@ class ActivationTokenServiceImplTest {
 
         assertThat(token.getAttempts()).isEqualTo(3);
         assertThat(token.getToken()).isEqualTo("654321");
+    }
+
+    @Test
+    void _08_ShouldLockTheAccountFirst_WhenACodeIsValidated() {
+        found(pending(0));
+
+        service.validate("ada@example.com", "123456");
+
+        InOrder order = inOrder(userRepository, activationTokenRepository);
+        order.verify(userRepository).lockById(1L);
+        order.verify(activationTokenRepository).findByUser(user);
     }
 
     private ActivationToken pending(int attempts) {
