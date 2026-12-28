@@ -60,7 +60,6 @@ class ActivationTokenServiceImplTest {
 
         assertThat(service.generate(user)).isEqualTo("123456");
 
-        verify(activationTokenRepository).deleteByUser(user);
         ArgumentCaptor<ActivationToken> saved = ArgumentCaptor.forClass(ActivationToken.class);
         verify(activationTokenRepository).save(saved.capture());
         assertThat(saved.getValue().getExpiresAt()).isAfter(Instant.now());
@@ -110,6 +109,18 @@ class ActivationTokenServiceImplTest {
         when(activationTokenRepository.findByUser(user)).thenReturn(Optional.of(pending(0)));
 
         assertThat(service.canIssue(user)).isFalse();
+    }
+
+    @Test
+    void _07_ShouldKeepTheFailedAttempts_WhenANewCodeReplacesARecentOne() {
+        ActivationToken token = pending(3);
+        when(activationTokenRepository.findByUser(user)).thenReturn(Optional.of(token));
+        when(secureTokenGenerator.generateOtp(6)).thenReturn("654321");
+
+        service.generate(user);
+
+        assertThat(token.getAttempts()).isEqualTo(3);
+        assertThat(token.getToken()).isEqualTo("654321");
     }
 
     private ActivationToken pending(int attempts) {

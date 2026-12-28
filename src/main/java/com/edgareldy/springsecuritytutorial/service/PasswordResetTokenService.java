@@ -16,6 +16,8 @@ public interface PasswordResetTokenService {
 
     String generateOtp(User user);
 
+    boolean canIssueLink(User user);
+
     boolean canIssueOtp(User user);
 
     User validateAndConsume(String token);

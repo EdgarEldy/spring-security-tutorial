@@ -27,6 +27,7 @@ public class ActivationTokenServiceImpl implements ActivationTokenService {
 
     private static final Duration EXPIRATION = Duration.ofMinutes(15);
     private static final Duration COOLDOWN = Duration.ofMinutes(1);
+    private static final Duration ATTEMPT_WINDOW = Duration.ofHours(1);
     private static final int OTP_LENGTH = 6;
     private static final int MAX_ATTEMPTS = 5;
     private static final String INVALID_CODE = "Invalid activation code";
@@ -38,27 +39,32 @@ public class ActivationTokenServiceImpl implements ActivationTokenService {
     @Override
     @Transactional
     public String generate(User user) {
-        activationTokenRepository.deleteByUser(user);
-        String otp = secureTokenGenerator.generateOtp(OTP_LENGTH);
+        userRepository.lockById(user.getId());
         Instant now = Instant.now();
-        activationTokenRepository.save(ActivationToken.builder()
-                .user(user)
-                .token(otp)
-                .createdAt(now)
-                .expiresAt(now.plus(EXPIRATION))
-                .build());
+        ActivationToken token = activationTokenRepository.findByUser(user)
+                .orElseGet(() -> ActivationToken.builder().user(user).build());
+        // Failed attempts survive a new code, otherwise asking again would reset the limit.
+        if (token.getCreatedAt() == null || token.getCreatedAt().plus(ATTEMPT_WINDOW).isBefore(now)) {
+            token.setAttempts(0);
+        }
+        String otp = secureTokenGenerator.generateOtp(OTP_LENGTH);
+        token.setToken(otp);
+        token.setCreatedAt(now);
+        token.setExpiresAt(now.plus(EXPIRATION));
+        token.setValidatedAt(null);
+        activationTokenRepository.save(token);
         return otp;
     }
 
     @Override
     @Transactional
     public boolean canIssue(User user) {
+        userRepository.lockById(user.getId());
         Instant now = Instant.now();
-        // An exhausted code blocks new ones until it expires, which caps guessing.
         return activationTokenRepository.findByUser(user)
-                .map(pending -> pending.getExpiresAt().isBefore(now)
-                        || pending.getAttempts() < MAX_ATTEMPTS
-                        && pending.getCreatedAt().plus(COOLDOWN).isBefore(now))
+                .map(pending -> pending.getCreatedAt()
+                        .plus(pending.getAttempts() < MAX_ATTEMPTS ? COOLDOWN : ATTEMPT_WINDOW)
+                        .isBefore(now))
                 .orElse(true);
     }
 

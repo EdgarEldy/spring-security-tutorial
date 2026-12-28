@@ -150,4 +150,14 @@ class LoggingAspectTest {
             return "unused";
         }
     }
+
+    @Test
+    void _06_ShouldMaskNames_WhenTheyAreArgumentNames() throws Exception {
+        java.lang.reflect.Method method = LoggingAspect.class.getDeclaredMethod("isSensitiveName", String.class);
+        method.setAccessible(true);
+
+        assertThat(method.invoke(new LoggingAspect(), "firstName")).isEqualTo(true);
+        assertThat(method.invoke(new LoggingAspect(), "lastName")).isEqualTo(true);
+        assertThat(method.invoke(new LoggingAspect(), "roleName")).isEqualTo(false);
+    }
 }

@@ -15,3 +15,11 @@ CREATE TABLE refresh_tokens (
 );
 
 CREATE INDEX idx_refresh_tokens_user_id ON refresh_tokens (user_id);
+
+-- One pending code per account (and per kind), even under concurrent requests.
+DELETE FROM activation_tokens a USING activation_tokens b WHERE a.user_id = b.user_id AND a.id < b.id;
+DELETE FROM password_reset_tokens a USING password_reset_tokens b
+    WHERE a.user_id = b.user_id AND a.type = b.type AND a.id < b.id;
+
+CREATE UNIQUE INDEX uq_activation_tokens_user ON activation_tokens (user_id);
+CREATE UNIQUE INDEX uq_password_reset_tokens_user_type ON password_reset_tokens (user_id, type);
