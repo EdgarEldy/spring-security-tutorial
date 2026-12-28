@@ -23,9 +23,6 @@ import com.edgareldy.springsecuritytutorial.dto.user.UpdateProfileRequest;
 import com.edgareldy.springsecuritytutorial.dto.user.UserResponse;
 import com.edgareldy.springsecuritytutorial.exception.BusinessRuleException;
 import com.edgareldy.springsecuritytutorial.exception.ResourceNotFoundException;
-import com.edgareldy.springsecuritytutorial.security.JwtService;
-import com.edgareldy.springsecuritytutorial.security.UserDetailsServiceImpl;
-import com.edgareldy.springsecuritytutorial.service.BlacklistedTokenService;
 import com.edgareldy.springsecuritytutorial.service.UserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -67,15 +64,6 @@ class UserControllerTest {
 
     @MockitoBean
     private UserService userService;
-
-    @MockitoBean
-    private JwtService jwtService;
-
-    @MockitoBean
-    private BlacklistedTokenService blacklistedTokenService;
-
-    @MockitoBean
-    private UserDetailsServiceImpl userDetailsService;
 
     private static UserResponse owner() {
         return new UserResponse(1L, "Ada", "Lovelace", "ada@example.com", true, false, List.of());

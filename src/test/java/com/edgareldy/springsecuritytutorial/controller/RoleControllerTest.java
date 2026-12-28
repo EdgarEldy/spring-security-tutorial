@@ -19,9 +19,6 @@ import com.edgareldy.springsecuritytutorial.dto.role.RoleResponse;
 import com.edgareldy.springsecuritytutorial.exception.BusinessRuleException;
 import com.edgareldy.springsecuritytutorial.exception.ResourceNotFoundException;
 import com.edgareldy.springsecuritytutorial.security.CustomPermissionEvaluator;
-import com.edgareldy.springsecuritytutorial.security.JwtService;
-import com.edgareldy.springsecuritytutorial.security.UserDetailsServiceImpl;
-import com.edgareldy.springsecuritytutorial.service.BlacklistedTokenService;
 import com.edgareldy.springsecuritytutorial.service.RoleService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -62,15 +59,6 @@ class RoleControllerTest {
 
     @MockitoBean
     private RoleService roleService;
-
-    @MockitoBean
-    private JwtService jwtService;
-
-    @MockitoBean
-    private BlacklistedTokenService blacklistedTokenService;
-
-    @MockitoBean
-    private UserDetailsServiceImpl userDetailsService;
 
     private static RoleResponse savedResponse() {
         return new RoleResponse(1L, "ADMIN", List.of());

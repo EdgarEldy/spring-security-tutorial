@@ -19,9 +19,6 @@ import com.edgareldy.springsecuritytutorial.dto.permission.PermissionResponse;
 import com.edgareldy.springsecuritytutorial.exception.BusinessRuleException;
 import com.edgareldy.springsecuritytutorial.exception.ResourceNotFoundException;
 import com.edgareldy.springsecuritytutorial.security.CustomPermissionEvaluator;
-import com.edgareldy.springsecuritytutorial.security.JwtService;
-import com.edgareldy.springsecuritytutorial.security.UserDetailsServiceImpl;
-import com.edgareldy.springsecuritytutorial.service.BlacklistedTokenService;
 import com.edgareldy.springsecuritytutorial.service.PermissionService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -62,15 +59,6 @@ class PermissionControllerTest {
 
     @MockitoBean
     private PermissionService permissionService;
-
-    @MockitoBean
-    private JwtService jwtService;
-
-    @MockitoBean
-    private BlacklistedTokenService blacklistedTokenService;
-
-    @MockitoBean
-    private UserDetailsServiceImpl userDetailsService;
 
     private static PermissionResponse savedResponse() {
         return new PermissionResponse(1L, "PRODUCT", "WRITE");
