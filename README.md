@@ -362,12 +362,12 @@ Technical foundation shared by the whole project, to be merged first into `devel
 
 | Method | URL | Description | Access |
 |---|---|---|---|
-| GET | `/api/users` | Paginated list of users | ADMIN |
-| GET | `/api/users/{id}` | User detail | ADMIN or owner |
-| PUT | `/api/users/{id}` | Update profile (first name, last name) | ADMIN or owner |
-| DELETE | `/api/users/{id}` | Delete an account | ADMIN |
-| PATCH | `/api/users/{id}/lock` | Lock an account (`account_locked=true`) | ADMIN |
-| PATCH | `/api/users/{id}/unlock` | Unlock an account | ADMIN |
+| GET | `/api/v1/users` | Paginated list of users | ADMIN |
+| GET | `/api/v1/users/{id}` | User detail | ADMIN or owner |
+| PUT | `/api/v1/users/{id}` | Update profile (first name, last name) | ADMIN or owner |
+| DELETE | `/api/v1/users/{id}` | Delete an account | ADMIN |
+| PATCH | `/api/v1/users/{id}/lock` | Lock an account (`account_locked=true`) | ADMIN |
+| PATCH | `/api/v1/users/{id}/unlock` | Unlock an account | ADMIN |
 
 ### Tasks
 
@@ -393,7 +393,7 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `SecurityConfig`'s `ExceptionTranslationFilter` (added only in `feature/auth`), nothing else
   would translate it, so it would otherwise fall through to the generic 500 handler.
 - **Deviation from the illustrative `@PreAuthorize("hasRole('ADMIN') or #id == authentication.principal.id")`
-  expression:** `GET /api/users/{id}` and `PUT /api/users/{id}` check ownership manually against
+  expression:** `GET /api/v1/users/{id}` and `PUT /api/v1/users/{id}` check ownership manually against
   `authentication.getName()` (the caller's email) resolved through `UserService.findByEmail`,
   instead of `authentication.principal.id`. `User` only becomes the actual Spring Security
   principal type once `feature/auth` wires `UserDetailsServiceImpl`; until then,
@@ -405,12 +405,14 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `HttpServletRequest.getUserPrincipal()`, which is only populated by the security filter chain;
   reading `SecurityContextHolder` directly matches what `@PreAuthorize` itself checks and what
   `@WithMockUser` populates in tests, filter chain or not.
-- **`UserRequest` has no matching `POST /api/users` endpoint in this branch.** It backs
+- **`UserRequest` has no matching `POST /api/v1/users` endpoint in this branch.** It backs
   `UserService.createUser`, called for the first time by `feature/auth`'s
   `AuthServiceImpl.register`; there is deliberately no public user-creation endpoint outside
   registration.
 - **One password policy, `@ValidPassword`:** at least 8 characters, no spaces, an uppercase
   letter, a digit, a special character, and no more than the 72 bytes BCrypt can hash.
+- **The API is versioned** under `/api/v1`.
+- **`@PasswordsMatch`** backs the password confirmation asked at registration and reset.
 - **Deleting a user cascades** to its role assignments and tokens (`V3`).
 
 ## feature/roles-permissions
@@ -428,8 +430,8 @@ Technical foundation shared by the whole project, to be merged first into `devel
 | DELETE | `/api/permissions/{id}` | Delete a permission | ADMIN |
 | POST | `/api/roles/{roleId}/permissions/{permissionId}` | Assign a permission to a role | ADMIN |
 | DELETE | `/api/roles/{roleId}/permissions/{permissionId}` | Remove a permission from a role | ADMIN |
-| POST | `/api/users/{userId}/roles/{roleId}` | Assign a role to a user | ADMIN |
-| DELETE | `/api/users/{userId}/roles/{roleId}` | Remove a role from a user | ADMIN |
+| POST | `/api/v1/users/{userId}/roles/{roleId}` | Assign a role to a user | ADMIN |
+| DELETE | `/api/v1/users/{userId}/roles/{roleId}` | Remove a role from a user | ADMIN |
 
 ### Tasks
 
