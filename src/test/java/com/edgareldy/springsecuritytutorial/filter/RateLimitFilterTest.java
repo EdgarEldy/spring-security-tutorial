@@ -39,6 +39,13 @@ class RateLimitFilterTest {
         }
     }
 
+    @Test
+    void _03_ShouldShareTheLimit_WhenThePathIsPercentEncoded() throws Exception {
+        assertThat(call("/api/v1/auth/login")).isEqualTo(200);
+        assertThat(call("/api/v1/%61uth/login")).isEqualTo(200);
+        assertThat(call("/api/v1/auth/%6Cogin")).isEqualTo(429);
+    }
+
     private int call(String path) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         filter.doFilter(new MockHttpServletRequest("POST", path), response, new MockFilterChain());

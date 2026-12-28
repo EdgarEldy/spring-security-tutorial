@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.filter;
 
+import org.springframework.web.util.UrlPathHelper;
 import com.edgareldy.springsecuritytutorial.config.RateLimitProperties;
 import com.edgareldy.springsecuritytutorial.dto.common.ApiResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -72,6 +73,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String path(HttpServletRequest request) {
-        return request.getRequestURI().substring(request.getContextPath().length());
+        // Decoded, like the path Spring Security and MVC route on: "%61uth" is "auth".
+        return new UrlPathHelper().getPathWithinApplication(request);
     }
 }
