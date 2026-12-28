@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import com.edgareldy.springsecuritytutorial.service.RefreshTokenService;
 import java.util.Set;
 import com.edgareldy.springsecuritytutorial.dto.user.UpdateUserRolesRequest;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,6 +64,9 @@ class UserServiceImplTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -380,6 +384,8 @@ class UserServiceImplTest {
         userService.updatePassword(1L, "newPassword1");
 
         assertThat(user.getPassword()).isEqualTo("new-hashed");
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+        verify(refreshTokenService).revokeAll(user);
     }
 
     @Test

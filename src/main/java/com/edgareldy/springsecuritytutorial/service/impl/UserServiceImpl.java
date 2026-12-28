@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import com.edgareldy.springsecuritytutorial.service.RefreshTokenService;
 import java.util.Set;
 import java.util.HashSet;
 import com.edgareldy.springsecuritytutorial.dto.user.UpdateUserRolesRequest;
@@ -41,6 +42,7 @@ public class UserServiceImpl implements UserService {
     private static final String DEFAULT_ROLE = "USER";
 
     private final UserRepository userRepository;
+    private final RefreshTokenService refreshTokenService;
     private final RoleRepository roleRepository;
     private final UserMapper userMapper;
     private final RoleMapper roleMapper;
@@ -146,6 +148,9 @@ public class UserServiceImpl implements UserService {
     public void updatePassword(Long id, String rawNewPassword) {
         User user = getUserOrThrow(id);
         user.setPassword(passwordEncoder.encode(rawNewPassword));
+        // A new password ends every open session: access tokens and refresh tokens.
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        refreshTokenService.revokeAll(user);
         userRepository.save(user);
     }
 
