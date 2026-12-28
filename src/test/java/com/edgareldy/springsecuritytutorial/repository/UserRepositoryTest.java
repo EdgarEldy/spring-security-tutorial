@@ -82,9 +82,9 @@ class UserRepositoryTest {
 
     @Test
     void _04_ShouldKeepRolesAndPermissionsUsable_WhenUserDetached() {
-        Permission permission = permissionRepository.save(Permission.builder().resource("USER").action("READ").build());
+        Permission permission = permissionRepository.save(Permission.builder().resource("REPORT").action("READ").build());
         Role role = roleRepository.save(Role.builder()
-                .roleName("ADMIN")
+                .roleName("AUDITOR")
                 .permissions(new HashSet<>(Set.of(permission)))
                 .build());
         User user = userRepository.findByEmailIgnoreCase("ada@example.com").orElseThrow();
@@ -95,10 +95,10 @@ class UserRepositoryTest {
 
         User reloaded = userRepository.findById(user.getId()).orElseThrow();
 
-        assertThat(reloaded.getRoles()).extracting(Role::getRoleName).containsExactly("ADMIN");
+        assertThat(reloaded.getRoles()).extracting(Role::getRoleName).containsExactly("AUDITOR");
         assertThat(reloaded.getRoles().iterator().next().getPermissions())
                 .extracting(Permission::getResource, Permission::getAction)
-                .containsExactly(Tuple.tuple("USER", "READ"));
+                .containsExactly(Tuple.tuple("REPORT", "READ"));
     }
 
     @Test

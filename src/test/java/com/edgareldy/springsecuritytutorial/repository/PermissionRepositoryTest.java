@@ -39,6 +39,6 @@ class PermissionRepositoryTest {
 
     @Test
     void _02_ShouldReturnFalse_WhenPairHasNoMatch() {
-        assertThat(permissionRepository.existsByResourceIgnoreCaseAndActionIgnoreCase("USER", "DELETE")).isFalse();
+        assertThat(permissionRepository.existsByResourceIgnoreCaseAndActionIgnoreCase("REPORT", "DELETE")).isFalse();
     }
 }
