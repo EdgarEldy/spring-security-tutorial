@@ -193,7 +193,7 @@ class UserControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUser(authorities = {"ROLE_ADMIN", "PERMISSION_USER:DELETE"})
     void _11_ShouldReturn200_WhenAdminDeletesUser() throws Exception {
         mockMvc.perform(delete("/api/users/1"))
                 .andExpect(status().isOk())
@@ -208,7 +208,7 @@ class UserControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN", username = "admin@example.com")
+    @WithMockUser(authorities = {"ROLE_ADMIN", "PERMISSION_USER:LOCK"}, username = "admin@example.com")
     void _13_ShouldReturn200_WhenAdminLocksUser() throws Exception {
         UserResponse admin = new UserResponse(2L, "Admin", "Person", "admin@example.com", true, false, List.of());
         UserResponse locked = new UserResponse(1L, "Ada", "Lovelace", "ada@example.com", true, true, List.of());
@@ -221,7 +221,7 @@ class UserControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN", username = "admin@example.com")
+    @WithMockUser(authorities = {"ROLE_ADMIN", "PERMISSION_USER:LOCK"}, username = "admin@example.com")
     void _14_ShouldReturn422_WhenAdminLocksThemselves() throws Exception {
         UserResponse admin = new UserResponse(1L, "Admin", "Person", "admin@example.com", true, false, List.of());
         when(userService.findByEmail("admin@example.com")).thenReturn(admin);
@@ -239,7 +239,7 @@ class UserControllerTest {
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUser(authorities = {"ROLE_ADMIN", "PERMISSION_USER:LOCK"})
     void _16_ShouldReturn200_WhenAdminUnlocksUser() throws Exception {
         UserResponse unlocked = new UserResponse(1L, "Ada", "Lovelace", "ada@example.com", true, false, List.of());
         when(userService.unlock(1L)).thenReturn(unlocked);
@@ -311,5 +311,14 @@ class UserControllerTest {
 
         mockMvc.perform(delete("/api/users/1/roles/2"))
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void _24_ShouldReturn403_WhenAdminLacksTheDeletePermission() throws Exception {
+        mockMvc.perform(delete("/api/users/2"))
+                .andExpect(status().isForbidden());
+
+        verify(userService, never()).delete(any());
     }
 }
