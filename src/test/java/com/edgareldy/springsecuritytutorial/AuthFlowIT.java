@@ -51,7 +51,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
-@TestPropertySource(properties = "app.rate-limit.enabled=false")
+@TestPropertySource(properties = {"app.rate-limit.enabled=false", "app.mail.retry.max-attempts=1"})
 class AuthFlowIT {
 
     @Autowired
