@@ -1,5 +1,8 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import java.util.Set;
+import java.util.HashSet;
+import com.edgareldy.springsecuritytutorial.dto.user.UpdateUserRolesRequest;
 import com.edgareldy.springsecuritytutorial.dto.common.PageResponse;
 import com.edgareldy.springsecuritytutorial.dto.role.RoleResponse;
 import com.edgareldy.springsecuritytutorial.dto.user.UpdateProfileRequest;
@@ -127,6 +130,24 @@ public class UserServiceImpl implements UserService {
         if (!user.getRoles().remove(role)) {
             throw new BusinessRuleException("Role " + roleId + " is not assigned to user " + userId);
         }
+        return toDetailResponse(userRepository.save(user));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateRoles(Long userId, UpdateUserRolesRequest request) {
+        User user = getUserOrThrow(userId);
+        Set<Long> requestedIds = new HashSet<>(request.add());
+        requestedIds.addAll(request.remove());
+        List<Role> found = roleRepository.findAllById(requestedIds);
+        if (found.size() != requestedIds.size()) {
+            found.forEach(role -> requestedIds.remove(role.getId()));
+            throw new ResourceNotFoundException("Roles not found with ids " + requestedIds);
+        }
+        user.getRoles().removeIf(role -> request.remove().contains(role.getId()));
+        found.stream()
+                .filter(role -> request.add().contains(role.getId()))
+                .forEach(user.getRoles()::add);
         return toDetailResponse(userRepository.save(user));
     }
 
