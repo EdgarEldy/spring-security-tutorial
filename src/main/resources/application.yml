@@ -1,6 +1,14 @@
 spring:
   application:
     name: spring-security-tutorial
+  docker:
+    compose:
+      # Opt in, so that a plain run never starts containers on its own.
+      enabled: ${DOCKER_COMPOSE_ENABLED:false}
+      file: compose.dev.yml
+  mvc:
+    # Devtools would otherwise log every handled exception a second time, unmasked.
+    log-resolved-exception: false
   jackson:
     serialization:
       write-dates-as-timestamps: false
@@ -8,6 +16,11 @@ spring:
 logging:
   pattern:
     level: "%5p [%X{correlationId:-}]"
+
+management:
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:0.1}
 
 server:
   port: 8080
