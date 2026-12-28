@@ -56,4 +56,7 @@ public class ActivationToken {
 
     @Column(name = "validated_at")
     private Instant validatedAt;
+
+    @Column(name = "attempts", nullable = false)
+    private int attempts;
 }
