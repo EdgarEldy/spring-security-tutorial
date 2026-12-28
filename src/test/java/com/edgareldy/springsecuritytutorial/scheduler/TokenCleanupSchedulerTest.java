@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.scheduler;
 
+import com.edgareldy.springsecuritytutorial.repository.RefreshTokenRepository;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,6 +39,9 @@ class TokenCleanupSchedulerTest {
     @Mock
     private BlacklistedTokenRepository blacklistedTokenRepository;
 
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
+
     @InjectMocks
     private TokenCleanupScheduler tokenCleanupScheduler;
 
@@ -66,5 +70,13 @@ class TokenCleanupSchedulerTest {
         verify(blacklistedTokenRepository).deleteAllByExpiresAtBefore(any(Instant.class));
         verify(activationTokenRepository, never()).deleteAllByExpiresAtBefore(any());
         verify(passwordResetTokenRepository, never()).deleteAllByExpiryDateBefore(any());
+    }
+
+    @Test
+    void _04_ShouldOnlyTouchRefreshTokenRepository_WhenExpiredRefreshTokensArePurged() {
+        tokenCleanupScheduler.purgeExpiredRefreshTokens();
+
+        verify(refreshTokenRepository).deleteAllByExpiresAtBefore(any(Instant.class));
+        verify(activationTokenRepository, never()).deleteAllByExpiresAtBefore(any());
     }
 }
