@@ -3,19 +3,18 @@ package com.edgareldy.springsecuritytutorial.service;
 import com.edgareldy.springsecuritytutorial.entity.User;
 
 /**
- * Contract for sending account-related emails. Called by feature/auth's
- * {@code AuthServiceImpl} after generating an activation or password reset
- * token; implementations run asynchronously so a slow SMTP call never
- * blocks the request thread that triggered it.
+ * Sends the account lifecycle emails.
  * <p>
- * Created by edgar.muhamyangabo on 7/9/26
+ * Created by edgar.muhamyangabo on 12/28/26
  * Author : edgar.muhamyangabo
- * Date : 7/9/26
+ * Date : 12/28/26
  * Project : spring-security-tutorial
  */
 public interface EmailService {
 
-    void sendActivationEmail(User user, String token);
+    void sendActivationEmail(User user, String otp);
 
     void sendPasswordResetEmail(User user, String token);
+
+    void sendPasswordResetOtpEmail(User user, String otp);
 }

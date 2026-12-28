@@ -1,5 +1,7 @@
 package com.edgareldy.springsecuritytutorial.entity;
 
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -48,8 +50,15 @@ public class PasswordResetToken {
     @Column(name = "token", nullable = false)
     private String token;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false)
-    private String type;
+    private PasswordResetTokenType type;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "attempts", nullable = false)
+    private int attempts;
 
     @Column(name = "expiry_date", nullable = false)
     private Instant expiryDate;

@@ -1,5 +1,8 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import java.util.Set;
+import java.util.HashSet;
+import com.edgareldy.springsecuritytutorial.dto.user.UpdateUserRolesRequest;
 import com.edgareldy.springsecuritytutorial.dto.common.PageResponse;
 import com.edgareldy.springsecuritytutorial.dto.role.RoleResponse;
 import com.edgareldy.springsecuritytutorial.dto.user.UpdateProfileRequest;
@@ -35,6 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
+    private static final String DEFAULT_ROLE = "USER";
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserMapper userMapper;
@@ -68,6 +73,8 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setEnabled(false);
         user.setAccountLocked(false);
+        user.getRoles().add(roleRepository.findByRoleNameIgnoreCase(DEFAULT_ROLE)
+                .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + DEFAULT_ROLE)));
         return userMapper.toResponse(userRepository.save(user));
     }
 
@@ -140,6 +147,24 @@ public class UserServiceImpl implements UserService {
         User user = getUserOrThrow(id);
         user.setPassword(passwordEncoder.encode(rawNewPassword));
         userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse updateRoles(Long userId, UpdateUserRolesRequest request) {
+        User user = getUserOrThrow(userId);
+        Set<Long> requestedIds = new HashSet<>(request.add());
+        requestedIds.addAll(request.remove());
+        List<Role> found = roleRepository.findAllById(requestedIds);
+        if (found.size() != requestedIds.size()) {
+            found.forEach(role -> requestedIds.remove(role.getId()));
+            throw new ResourceNotFoundException("Roles not found with ids " + requestedIds);
+        }
+        user.getRoles().removeIf(role -> request.remove().contains(role.getId()));
+        found.stream()
+                .filter(role -> request.add().contains(role.getId()))
+                .forEach(user.getRoles()::add);
+        return toDetailResponse(userRepository.save(user));
     }
 
     private User getUserOrThrow(Long id) {

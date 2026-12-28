@@ -1,13 +1,13 @@
 name: CI
 
+# The build only runs on the release gate: the pull request from develop into master.
 on:
-  push:
-    branches: ["**"]
   pull_request:
-    branches: ["**"]
+    branches: [master]
 
 jobs:
   build:
+    if: github.head_ref == 'develop'
     runs-on: ubuntu-latest
 
     steps:

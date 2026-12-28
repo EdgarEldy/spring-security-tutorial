@@ -338,7 +338,8 @@ Technical foundation shared by the whole project, to be merged first into `devel
 - [x] `AsyncConfig` (`@EnableAsync`, dedicated `ThreadPoolTaskExecutor` for sending emails)
 - [x] `SchedulingConfig` (`@EnableScheduling`)
 - [x] Multi-stage `Dockerfile` + `docker-compose.yml` (app + PostgreSQL + MailHog to test emails locally)
-- [x] `.github/workflows/ci.yml`: Maven build + tests
+- [x] `.github/workflows/ci.yml`: Maven build + tests, run only on the pull request from `develop` into `master`
+- [x] Correlation id filter (`X-Correlation-ID`) and ArchUnit layering tests
 - [x] Branch `README` explaining the configuration choices (see below)
 
 ### Configuration notes
@@ -373,18 +374,28 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `feature/auth`: `spring-boot-starter-security` is already a dependency, and centralizing the
   401 mapping here avoids revisiting this class later.
 
+- **Developer tooling:** JaCoCo coverage report (`target/site/jacoco`), devtools, Prometheus and
+  tracing, the `appinfo` actuator endpoint, and `compose.dev.yml`, started automatically when
+  `DOCKER_COMPOSE_ENABLED=true`.
+- **The CI pipeline only runs on the `develop` to `master` pull request.** Feature branches are
+  validated locally with `./mvnw clean verify` before being merged.
+- **Client errors are never reported as 500.** Malformed requests, unknown routes, unsupported
+  methods and media types have their own handlers, and a database constraint violation is a 409.
+- **Logs carry a correlation id and no email addresses.** `LoggingAspect` masks secrets and
+  personal data, and `CorrelationIdFilter` only reuses client values that match a strict pattern.
+
 ## feature/users
 
 ### Endpoints
 
 | Method | URL | Description | Access |
 |---|---|---|---|
-| GET | `/api/users` | Paginated list of users | ADMIN |
-| GET | `/api/users/{id}` | User detail | ADMIN or owner |
-| PUT | `/api/users/{id}` | Update profile (first name, last name) | ADMIN or owner |
-| DELETE | `/api/users/{id}` | Delete an account | ADMIN |
-| PATCH | `/api/users/{id}/lock` | Lock an account (`account_locked=true`) | ADMIN |
-| PATCH | `/api/users/{id}/unlock` | Unlock an account | ADMIN |
+| GET | `/api/v1/users` | Paginated list of users | ADMIN |
+| GET | `/api/v1/users/{id}` | User detail | ADMIN or owner |
+| PUT | `/api/v1/users/{id}` | Update profile (first name, last name) | ADMIN or owner |
+| DELETE | `/api/v1/users/{id}` | Delete an account | ADMIN |
+| PATCH | `/api/v1/users/{id}/lock` | Lock an account (`account_locked=true`) | ADMIN |
+| PATCH | `/api/v1/users/{id}/unlock` | Unlock an account | ADMIN |
 
 ### Tasks
 
@@ -410,7 +421,7 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `SecurityConfig`'s `ExceptionTranslationFilter` (added only in `feature/auth`), nothing else
   would translate it, so it would otherwise fall through to the generic 500 handler.
 - **Deviation from the illustrative `@PreAuthorize("hasRole('ADMIN') or #id == authentication.principal.id")`
-  expression:** `GET /api/users/{id}` and `PUT /api/users/{id}` check ownership manually against
+  expression:** `GET /api/v1/users/{id}` and `PUT /api/v1/users/{id}` check ownership manually against
   `authentication.getName()` (the caller's email) resolved through `UserService.findByEmail`,
   instead of `authentication.principal.id`. `User` only becomes the actual Spring Security
   principal type once `feature/auth` wires `UserDetailsServiceImpl`; until then,
@@ -422,10 +433,15 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `HttpServletRequest.getUserPrincipal()`, which is only populated by the security filter chain;
   reading `SecurityContextHolder` directly matches what `@PreAuthorize` itself checks and what
   `@WithMockUser` populates in tests, filter chain or not.
-- **`UserRequest` has no matching `POST /api/users` endpoint in this branch.** It backs
+- **`UserRequest` has no matching `POST /api/v1/users` endpoint in this branch.** It backs
   `UserService.createUser`, called for the first time by `feature/auth`'s
   `AuthServiceImpl.register`; there is deliberately no public user-creation endpoint outside
   registration.
+- **One password policy, `@ValidPassword`:** at least 8 characters, no spaces, an uppercase
+  letter, a digit, a special character, and no more than the 72 bytes BCrypt can hash.
+- **The API is versioned** under `/api/v1`.
+- **`@PasswordsMatch`** backs the password confirmation asked at registration and reset.
+- **Deleting a user cascades** to its role assignments and tokens (`V3`).
 
 ## feature/roles-permissions
 
@@ -433,17 +449,17 @@ Technical foundation shared by the whole project, to be merged first into `devel
 
 | Method | URL | Description | Access |
 |---|---|---|---|
-| GET | `/api/roles` | List of roles | ADMIN |
-| POST | `/api/roles` | Create a role | ADMIN |
-| PUT | `/api/roles/{id}` | Update a role | ADMIN |
-| DELETE | `/api/roles/{id}` | Delete a role | ADMIN |
-| GET | `/api/permissions` | List of permissions | ADMIN |
-| POST | `/api/permissions` | Create a permission | ADMIN |
-| DELETE | `/api/permissions/{id}` | Delete a permission | ADMIN |
-| POST | `/api/roles/{roleId}/permissions/{permissionId}` | Assign a permission to a role | ADMIN |
-| DELETE | `/api/roles/{roleId}/permissions/{permissionId}` | Remove a permission from a role | ADMIN |
-| POST | `/api/users/{userId}/roles/{roleId}` | Assign a role to a user | ADMIN |
-| DELETE | `/api/users/{userId}/roles/{roleId}` | Remove a role from a user | ADMIN |
+| GET | `/api/v1/roles` | List of roles | ADMIN |
+| POST | `/api/v1/roles` | Create a role | ADMIN |
+| PUT | `/api/v1/roles/{id}` | Update a role | ADMIN |
+| DELETE | `/api/v1/roles/{id}` | Delete a role | ADMIN |
+| GET | `/api/v1/permissions` | List of permissions | ADMIN |
+| POST | `/api/v1/permissions` | Create a permission | ADMIN |
+| DELETE | `/api/v1/permissions/{id}` | Delete a permission | ADMIN |
+| POST | `/api/v1/roles/{roleId}/permissions/{permissionId}` | Assign a permission to a role | ADMIN |
+| DELETE | `/api/v1/roles/{roleId}/permissions/{permissionId}` | Remove a permission from a role | ADMIN |
+| POST | `/api/v1/users/{userId}/roles/{roleId}` | Assign a role to a user | ADMIN |
+| DELETE | `/api/v1/users/{userId}/roles/{roleId}` | Remove a role from a user | ADMIN |
 
 ### Tasks
 
@@ -487,7 +503,7 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `existsByPermissions_Id`), mirroring the non-empty-category rule from `spring-boot-tutorial`.
   Not explicitly required by this section of the README, but avoids a raw foreign key
   violation surfacing as an unhelpful 500.
-- **`GET /api/roles` and `GET /api/permissions` return a plain `List<T>`, not
+- **`GET /api/v1/roles` and `GET /api/v1/permissions` return a plain `List<T>`, not
   `PageResponse<T>`**, unlike `GET /api/users`: the README describes these as a plain "list",
   not a paginated one, and both tables are expected to stay small (admin-managed reference
   data).
@@ -496,6 +512,12 @@ Technical foundation shared by the whole project, to be merged first into `devel
   "not assigned" without an extra existence query.
 - **`UserResponse` now includes `roles`** (role names only, not their permissions). Every
   existing construction site from `feature/users` (mapper, tests) was updated accordingly.
+- **`V4` seeds the `ADMIN` and `USER` roles** and the `USER:DELETE` / `USER:LOCK` permissions,
+  and adds case-insensitive unique indexes. Every new account receives the `USER` role.
+- **Deleting and locking accounts require a permission** (`hasPermission`), not only a role.
+- **The first administrator comes from `APP_ADMIN_EMAIL` and `APP_ADMIN_PASSWORD`.**
+- **`PATCH /api/v1/roles/{roleId}/permissions` and `PATCH /api/v1/users/{userId}/roles`** take
+  `add` and `remove` id lists and apply them in one transaction.
 
 ## feature/tokens
 
@@ -536,6 +558,11 @@ This branch does not expose public endpoints: it provides the generation/validat
   `BlacklistedTokenService`, and `EmailService` are consumed directly by `feature/auth`'s
   `AuthServiceImpl`, not exposed as DTOs/endpoints, per the README's description of this
   branch.
+- **Activation and mobile password reset use six digit codes** with five attempts; a new code
+  cannot be requested within a minute, nor while an exhausted one is still valid.
+- **Refresh tokens are opaque, single use and stored as SHA-256 hashes.**
+- **Emails are Thymeleaf templates**, retried with Spring Retry. The reset link targets
+  `APP_FRONTEND_URL`, which replaces `APP_BASE_URL`.
 
 ## feature/auth
 

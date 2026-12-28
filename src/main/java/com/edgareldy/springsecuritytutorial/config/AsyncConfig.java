@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.config;
 
+import org.springframework.retry.annotation.EnableRetry;
 import java.lang.reflect.Method;
 import java.util.concurrent.Executor;
 import org.slf4j.Logger;
@@ -32,6 +33,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
  */
 @Configuration
 @EnableAsync
+@EnableRetry
 public class AsyncConfig implements AsyncConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(AsyncConfig.class);

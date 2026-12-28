@@ -4,6 +4,7 @@ import com.edgareldy.springsecuritytutorial.entity.ActivationToken;
 import com.edgareldy.springsecuritytutorial.entity.User;
 import com.edgareldy.springsecuritytutorial.exception.InvalidTokenException;
 import com.edgareldy.springsecuritytutorial.repository.ActivationTokenRepository;
+import com.edgareldy.springsecuritytutorial.repository.UserRepository;
 import com.edgareldy.springsecuritytutorial.security.SecureTokenGenerator;
 import com.edgareldy.springsecuritytutorial.service.ActivationTokenService;
 import java.time.Duration;
@@ -13,51 +14,74 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Default {@link ActivationTokenService} implementation backed by
- * {@link ActivationTokenRepository}.
+ * Six digit activation codes: short lived, limited attempts, one per account.
  * <p>
- * Created by edgar.muhamyangabo on 7/9/26
+ * Created by edgar.muhamyangabo on 12/28/26
  * Author : edgar.muhamyangabo
- * Date : 7/9/26
+ * Date : 12/28/26
  * Project : spring-security-tutorial
  */
 @Service
 @RequiredArgsConstructor
 public class ActivationTokenServiceImpl implements ActivationTokenService {
 
-    private static final Duration EXPIRATION = Duration.ofHours(24);
+    private static final Duration EXPIRATION = Duration.ofMinutes(15);
+    private static final Duration COOLDOWN = Duration.ofMinutes(1);
+    private static final int OTP_LENGTH = 6;
+    private static final int MAX_ATTEMPTS = 5;
+    private static final String INVALID_CODE = "Invalid activation code";
 
     private final ActivationTokenRepository activationTokenRepository;
+    private final UserRepository userRepository;
     private final SecureTokenGenerator secureTokenGenerator;
 
     @Override
     @Transactional
     public String generate(User user) {
-        String rawToken = secureTokenGenerator.generate();
+        activationTokenRepository.deleteByUser(user);
+        String otp = secureTokenGenerator.generateOtp(OTP_LENGTH);
         Instant now = Instant.now();
-        ActivationToken activationToken = ActivationToken.builder()
+        activationTokenRepository.save(ActivationToken.builder()
                 .user(user)
-                .token(rawToken)
+                .token(otp)
                 .createdAt(now)
                 .expiresAt(now.plus(EXPIRATION))
-                .build();
-        activationTokenRepository.save(activationToken);
-        return rawToken;
+                .build());
+        return otp;
     }
 
     @Override
     @Transactional
-    public User validate(String token) {
-        ActivationToken activationToken = activationTokenRepository.findByToken(token)
-                .orElseThrow(() -> new InvalidTokenException("Invalid activation token"));
-        if (activationToken.getValidatedAt() != null) {
-            throw new InvalidTokenException("Activation token already used");
+    public boolean canIssue(User user) {
+        Instant now = Instant.now();
+        // An exhausted code blocks new ones until it expires, which caps guessing.
+        return activationTokenRepository.findByUser(user)
+                .map(pending -> pending.getExpiresAt().isBefore(now)
+                        || pending.getAttempts() < MAX_ATTEMPTS
+                        && pending.getCreatedAt().plus(COOLDOWN).isBefore(now))
+                .orElse(true);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public User validate(String email, String otp) {
+        // Unknown address and wrong code answer alike, so accounts cannot be probed.
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new InvalidTokenException(INVALID_CODE));
+        ActivationToken activationToken = activationTokenRepository.findByUser(user)
+                .orElseThrow(() -> new InvalidTokenException(INVALID_CODE));
+        if (activationToken.getValidatedAt() != null
+                || activationToken.getExpiresAt().isBefore(Instant.now())
+                || activationToken.getAttempts() >= MAX_ATTEMPTS) {
+            throw new InvalidTokenException(INVALID_CODE);
         }
-        if (activationToken.getExpiresAt() != null && activationToken.getExpiresAt().isBefore(Instant.now())) {
-            throw new InvalidTokenException("Activation token expired");
+        if (!activationToken.getToken().equals(otp)) {
+            activationToken.setAttempts(activationToken.getAttempts() + 1);
+            activationTokenRepository.save(activationToken);
+            throw new InvalidTokenException(INVALID_CODE);
         }
         activationToken.setValidatedAt(Instant.now());
         activationTokenRepository.save(activationToken);
-        return activationToken.getUser();
+        return user;
     }
 }

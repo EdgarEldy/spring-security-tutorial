@@ -1,9 +1,11 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
 import com.edgareldy.springsecuritytutorial.entity.PasswordResetToken;
+import com.edgareldy.springsecuritytutorial.entity.PasswordResetTokenType;
 import com.edgareldy.springsecuritytutorial.entity.User;
 import com.edgareldy.springsecuritytutorial.exception.InvalidTokenException;
 import com.edgareldy.springsecuritytutorial.repository.PasswordResetTokenRepository;
+import com.edgareldy.springsecuritytutorial.repository.UserRepository;
 import com.edgareldy.springsecuritytutorial.security.SecureTokenGenerator;
 import com.edgareldy.springsecuritytutorial.service.PasswordResetTokenService;
 import java.time.Duration;
@@ -13,49 +15,107 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Default {@link PasswordResetTokenService} implementation backed by
- * {@link PasswordResetTokenRepository}. A token is single-use: it is
- * deleted as soon as it is looked up in {@link #validateAndConsume}, valid
- * or not, so it can never be replayed.
+ * Single-use password reset secrets. A link token is long enough to be used on
+ * its own; a numeric code is only accepted with its owner email and has a
+ * limited number of attempts.
  * <p>
- * Created by edgar.muhamyangabo on 7/9/26
+ * Created by edgar.muhamyangabo on 12/28/26
  * Author : edgar.muhamyangabo
- * Date : 7/9/26
+ * Date : 12/28/26
  * Project : spring-security-tutorial
  */
 @Service
 @RequiredArgsConstructor
 public class PasswordResetTokenServiceImpl implements PasswordResetTokenService {
 
-    private static final Duration EXPIRATION = Duration.ofHours(1);
-    private static final String TYPE_PASSWORD_RESET = "PASSWORD_RESET";
+    private static final Duration LINK_EXPIRATION = Duration.ofHours(1);
+    private static final Duration OTP_EXPIRATION = Duration.ofMinutes(5);
+    private static final Duration COOLDOWN = Duration.ofMinutes(1);
+    private static final int OTP_LENGTH = 6;
+    private static final int MAX_ATTEMPTS = 5;
+    private static final String INVALID_CODE = "Invalid reset code";
 
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final UserRepository userRepository;
     private final SecureTokenGenerator secureTokenGenerator;
 
     @Override
     @Transactional
-    public String generate(User user) {
-        String rawToken = secureTokenGenerator.generate();
-        PasswordResetToken passwordResetToken = PasswordResetToken.builder()
-                .user(user)
-                .token(rawToken)
-                .type(TYPE_PASSWORD_RESET)
-                .expiryDate(Instant.now().plus(EXPIRATION))
-                .build();
-        passwordResetTokenRepository.save(passwordResetToken);
-        return rawToken;
+    public String generateLink(User user) {
+        return save(user, PasswordResetTokenType.LINK, secureTokenGenerator.generate(), LINK_EXPIRATION);
     }
 
     @Override
     @Transactional
+    public String generateOtp(User user) {
+        return save(user, PasswordResetTokenType.OTP, secureTokenGenerator.generateOtp(OTP_LENGTH), OTP_EXPIRATION);
+    }
+
+    @Override
+    @Transactional
+    public boolean canIssueOtp(User user) {
+        Instant now = Instant.now();
+        return passwordResetTokenRepository.findByUserAndType(user, PasswordResetTokenType.OTP)
+                .map(pending -> pending.getExpiryDate().isBefore(now)
+                        || pending.getAttempts() < MAX_ATTEMPTS
+                        && pending.getCreatedAt().plus(COOLDOWN).isBefore(now))
+                .orElse(true);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
     public User validateAndConsume(String token) {
-        PasswordResetToken passwordResetToken = passwordResetTokenRepository.findByToken(token)
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(token)
+                .filter(found -> found.getType() == PasswordResetTokenType.LINK)
                 .orElseThrow(() -> new InvalidTokenException("Invalid password reset token"));
-        passwordResetTokenRepository.delete(passwordResetToken);
-        if (passwordResetToken.getExpiryDate().isBefore(Instant.now())) {
+        passwordResetTokenRepository.deleteByUser(resetToken.getUser());
+        if (resetToken.getExpiryDate().isBefore(Instant.now())) {
             throw new InvalidTokenException("Password reset token expired");
         }
-        return passwordResetToken.getUser();
+        return resetToken.getUser();
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public User verifyOtp(String email, String otp) {
+        return checkOtp(email, otp).getUser();
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public User validateAndConsumeOtp(String email, String otp) {
+        User user = checkOtp(email, otp).getUser();
+        passwordResetTokenRepository.deleteByUser(user);
+        return user;
+    }
+
+    private String save(User user, PasswordResetTokenType type, String rawToken, Duration lifetime) {
+        passwordResetTokenRepository.deleteByUserAndType(user, type);
+        Instant now = Instant.now();
+        passwordResetTokenRepository.save(PasswordResetToken.builder()
+                .user(user)
+                .token(rawToken)
+                .type(type)
+                .createdAt(now)
+                .expiryDate(now.plus(lifetime))
+                .build());
+        return rawToken;
+    }
+
+    private PasswordResetToken checkOtp(String email, String otp) {
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new InvalidTokenException(INVALID_CODE));
+        PasswordResetToken resetToken = passwordResetTokenRepository
+                .findByUserAndType(user, PasswordResetTokenType.OTP)
+                .orElseThrow(() -> new InvalidTokenException(INVALID_CODE));
+        if (resetToken.getExpiryDate().isBefore(Instant.now()) || resetToken.getAttempts() >= MAX_ATTEMPTS) {
+            throw new InvalidTokenException(INVALID_CODE);
+        }
+        if (!resetToken.getToken().equals(otp)) {
+            resetToken.setAttempts(resetToken.getAttempts() + 1);
+            passwordResetTokenRepository.save(resetToken);
+            throw new InvalidTokenException(INVALID_CODE);
+        }
+        return resetToken;
     }
 }

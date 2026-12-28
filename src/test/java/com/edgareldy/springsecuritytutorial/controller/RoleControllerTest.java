@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -80,7 +81,7 @@ class RoleControllerTest {
     void _01_ShouldReturn200_WhenAdminListsRoles() throws Exception {
         when(roleService.findAll()).thenReturn(List.of(savedResponse()));
 
-        mockMvc.perform(get("/api/roles"))
+        mockMvc.perform(get("/api/v1/roles"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].role_name").value("ADMIN"));
     }
@@ -88,7 +89,7 @@ class RoleControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _02_ShouldReturn403_WhenNonAdminListsRoles() throws Exception {
-        mockMvc.perform(get("/api/roles"))
+        mockMvc.perform(get("/api/v1/roles"))
                 .andExpect(status().isForbidden());
     }
 
@@ -98,7 +99,7 @@ class RoleControllerTest {
         RoleRequest request = new RoleRequest("ADMIN");
         when(roleService.create(any())).thenReturn(savedResponse());
 
-        mockMvc.perform(post("/api/roles")
+        mockMvc.perform(post("/api/v1/roles")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -111,7 +112,7 @@ class RoleControllerTest {
         RoleRequest request = new RoleRequest("ADMIN");
         when(roleService.create(any())).thenThrow(new BusinessRuleException("Role ADMIN already exists"));
 
-        mockMvc.perform(post("/api/roles")
+        mockMvc.perform(post("/api/v1/roles")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnprocessableEntity());
@@ -123,7 +124,7 @@ class RoleControllerTest {
         RoleRequest request = new RoleRequest("MODERATOR");
         when(roleService.update(eq(1L), any())).thenReturn(new RoleResponse(1L, "MODERATOR", List.of()));
 
-        mockMvc.perform(put("/api/roles/1")
+        mockMvc.perform(put("/api/v1/roles/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -137,7 +138,7 @@ class RoleControllerTest {
         when(roleService.update(eq(99L), any()))
                 .thenThrow(new ResourceNotFoundException("Role not found with id 99"));
 
-        mockMvc.perform(put("/api/roles/99")
+        mockMvc.perform(put("/api/v1/roles/99")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound());
@@ -146,7 +147,7 @@ class RoleControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void _07_ShouldReturn200_WhenDeleteSucceeds() throws Exception {
-        mockMvc.perform(delete("/api/roles/1"))
+        mockMvc.perform(delete("/api/v1/roles/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
@@ -154,7 +155,7 @@ class RoleControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _08_ShouldReturn403_WhenNonAdminDeletesRole() throws Exception {
-        mockMvc.perform(delete("/api/roles/1"))
+        mockMvc.perform(delete("/api/v1/roles/1"))
                 .andExpect(status().isForbidden());
     }
 
@@ -164,7 +165,7 @@ class RoleControllerTest {
         doThrow(new ResourceNotFoundException("Role not found with id 99"))
                 .when(roleService).delete(99L);
 
-        mockMvc.perform(delete("/api/roles/99"))
+        mockMvc.perform(delete("/api/v1/roles/99"))
                 .andExpect(status().isNotFound());
     }
 
@@ -173,7 +174,7 @@ class RoleControllerTest {
     void _10_ShouldReturn200_WhenAdminAssignsPermission() throws Exception {
         when(roleService.assignPermission(1L, 2L)).thenReturn(savedResponse());
 
-        mockMvc.perform(post("/api/roles/1/permissions/2"))
+        mockMvc.perform(post("/api/v1/roles/1/permissions/2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
@@ -181,7 +182,7 @@ class RoleControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _11_ShouldReturn403_WhenNonAdminAssignsPermission() throws Exception {
-        mockMvc.perform(post("/api/roles/1/permissions/2"))
+        mockMvc.perform(post("/api/v1/roles/1/permissions/2"))
                 .andExpect(status().isForbidden());
     }
 
@@ -191,7 +192,7 @@ class RoleControllerTest {
         when(roleService.assignPermission(1L, 2L))
                 .thenThrow(new BusinessRuleException("Permission 2 is already assigned to role 1"));
 
-        mockMvc.perform(post("/api/roles/1/permissions/2"))
+        mockMvc.perform(post("/api/v1/roles/1/permissions/2"))
                 .andExpect(status().isUnprocessableEntity());
     }
 
@@ -201,7 +202,7 @@ class RoleControllerTest {
         when(roleService.assignPermission(1L, 99L))
                 .thenThrow(new ResourceNotFoundException("Permission not found with id 99"));
 
-        mockMvc.perform(post("/api/roles/1/permissions/99"))
+        mockMvc.perform(post("/api/v1/roles/1/permissions/99"))
                 .andExpect(status().isNotFound());
     }
 
@@ -210,7 +211,7 @@ class RoleControllerTest {
     void _14_ShouldReturn200_WhenAdminRemovesPermission() throws Exception {
         when(roleService.removePermission(1L, 2L)).thenReturn(savedResponse());
 
-        mockMvc.perform(delete("/api/roles/1/permissions/2"))
+        mockMvc.perform(delete("/api/v1/roles/1/permissions/2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
@@ -218,7 +219,7 @@ class RoleControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _15_ShouldReturn403_WhenNonAdminRemovesPermission() throws Exception {
-        mockMvc.perform(delete("/api/roles/1/permissions/2"))
+        mockMvc.perform(delete("/api/v1/roles/1/permissions/2"))
                 .andExpect(status().isForbidden());
     }
 
@@ -228,7 +229,7 @@ class RoleControllerTest {
         when(roleService.removePermission(1L, 2L))
                 .thenThrow(new BusinessRuleException("Permission 2 is not assigned to role 1"));
 
-        mockMvc.perform(delete("/api/roles/1/permissions/2"))
+        mockMvc.perform(delete("/api/v1/roles/1/permissions/2"))
                 .andExpect(status().isUnprocessableEntity());
     }
 
@@ -238,7 +239,16 @@ class RoleControllerTest {
         when(roleService.removePermission(1L, 99L))
                 .thenThrow(new ResourceNotFoundException("Permission not found with id 99"));
 
-        mockMvc.perform(delete("/api/roles/1/permissions/99"))
+        mockMvc.perform(delete("/api/v1/roles/1/permissions/99"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void _18_ShouldReturn400_WhenABatchChangesNothing() throws Exception {
+        mockMvc.perform(patch("/api/v1/roles/1/permissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
     }
 }

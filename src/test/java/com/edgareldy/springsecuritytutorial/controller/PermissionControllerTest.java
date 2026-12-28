@@ -81,7 +81,7 @@ class PermissionControllerTest {
     void _01_ShouldReturn200_WhenAdminListsPermissions() throws Exception {
         when(permissionService.findAll()).thenReturn(List.of(savedResponse()));
 
-        mockMvc.perform(get("/api/permissions"))
+        mockMvc.perform(get("/api/v1/permissions"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].resource").value("PRODUCT"));
     }
@@ -89,7 +89,7 @@ class PermissionControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _02_ShouldReturn403_WhenNonAdminListsPermissions() throws Exception {
-        mockMvc.perform(get("/api/permissions"))
+        mockMvc.perform(get("/api/v1/permissions"))
                 .andExpect(status().isForbidden());
     }
 
@@ -99,7 +99,7 @@ class PermissionControllerTest {
         PermissionRequest request = new PermissionRequest("PRODUCT", "WRITE");
         when(permissionService.create(any())).thenReturn(savedResponse());
 
-        mockMvc.perform(post("/api/permissions")
+        mockMvc.perform(post("/api/v1/permissions")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -111,7 +111,7 @@ class PermissionControllerTest {
     void _04_ShouldReturn400_WhenFieldsAreBlank() throws Exception {
         PermissionRequest invalid = new PermissionRequest(" ", "");
 
-        mockMvc.perform(post("/api/permissions")
+        mockMvc.perform(post("/api/v1/permissions")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalid)))
                 .andExpect(status().isBadRequest());
@@ -124,7 +124,7 @@ class PermissionControllerTest {
         when(permissionService.create(any()))
                 .thenThrow(new BusinessRuleException("Permission PRODUCT:WRITE already exists"));
 
-        mockMvc.perform(post("/api/permissions")
+        mockMvc.perform(post("/api/v1/permissions")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnprocessableEntity());
@@ -133,7 +133,7 @@ class PermissionControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void _06_ShouldReturn200_WhenDeleteSucceeds() throws Exception {
-        mockMvc.perform(delete("/api/permissions/1"))
+        mockMvc.perform(delete("/api/v1/permissions/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
@@ -141,7 +141,7 @@ class PermissionControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _07_ShouldReturn403_WhenNonAdminDeletesPermission() throws Exception {
-        mockMvc.perform(delete("/api/permissions/1"))
+        mockMvc.perform(delete("/api/v1/permissions/1"))
                 .andExpect(status().isForbidden());
 
         verify(permissionService, never()).delete(any());
@@ -153,7 +153,7 @@ class PermissionControllerTest {
         doThrow(new BusinessRuleException("Permission 1 is assigned to at least one role and cannot be deleted"))
                 .when(permissionService).delete(eq(1L));
 
-        mockMvc.perform(delete("/api/permissions/1"))
+        mockMvc.perform(delete("/api/v1/permissions/1"))
                 .andExpect(status().isUnprocessableEntity());
     }
 
@@ -163,7 +163,7 @@ class PermissionControllerTest {
         doThrow(new ResourceNotFoundException("Permission not found with id 99"))
                 .when(permissionService).delete(eq(99L));
 
-        mockMvc.perform(delete("/api/permissions/99"))
+        mockMvc.perform(delete("/api/v1/permissions/99"))
                 .andExpect(status().isNotFound());
     }
 }

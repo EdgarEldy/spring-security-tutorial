@@ -11,6 +11,7 @@ import com.edgareldy.springsecuritytutorial.entity.ActivationToken;
 import com.edgareldy.springsecuritytutorial.entity.User;
 import com.edgareldy.springsecuritytutorial.exception.InvalidTokenException;
 import com.edgareldy.springsecuritytutorial.repository.ActivationTokenRepository;
+import com.edgareldy.springsecuritytutorial.repository.UserRepository;
 import com.edgareldy.springsecuritytutorial.security.SecureTokenGenerator;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -24,12 +25,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * Unit tests for {@link ActivationTokenServiceImpl}, with
- * {@link ActivationTokenRepository} and {@link SecureTokenGenerator} mocked.
+ * Unit tests for {@link ActivationTokenServiceImpl}.
  * <p>
- * Created by edgar.muhamyangabo on 7/9/26
+ * Created by edgar.muhamyangabo on 12/28/26
  * Author : edgar.muhamyangabo
- * Date : 7/9/26
+ * Date : 12/28/26
  * Project : spring-security-tutorial
  */
 @ExtendWith(MockitoExtension.class)
@@ -39,10 +39,13 @@ class ActivationTokenServiceImplTest {
     private ActivationTokenRepository activationTokenRepository;
 
     @Mock
+    private UserRepository userRepository;
+
+    @Mock
     private SecureTokenGenerator secureTokenGenerator;
 
     @InjectMocks
-    private ActivationTokenServiceImpl activationTokenService;
+    private ActivationTokenServiceImpl service;
 
     private User user;
 
@@ -52,68 +55,72 @@ class ActivationTokenServiceImplTest {
     }
 
     @Test
-    void _01_ShouldSaveTokenAndReturnRawValue_WhenTokenIsGenerated() {
-        when(secureTokenGenerator.generate()).thenReturn("raw-token");
+    void _01_ShouldReplaceThePreviousCode_WhenACodeIsGenerated() {
+        when(secureTokenGenerator.generateOtp(6)).thenReturn("123456");
 
-        String result = activationTokenService.generate(user);
+        assertThat(service.generate(user)).isEqualTo("123456");
 
-        assertThat(result).isEqualTo("raw-token");
-        ArgumentCaptor<ActivationToken> captor = ArgumentCaptor.forClass(ActivationToken.class);
-        verify(activationTokenRepository).save(captor.capture());
-        assertThat(captor.getValue().getUser()).isEqualTo(user);
-        assertThat(captor.getValue().getToken()).isEqualTo("raw-token");
-        assertThat(captor.getValue().getExpiresAt()).isAfter(Instant.now());
-        assertThat(captor.getValue().getValidatedAt()).isNull();
+        verify(activationTokenRepository).deleteByUser(user);
+        ArgumentCaptor<ActivationToken> saved = ArgumentCaptor.forClass(ActivationToken.class);
+        verify(activationTokenRepository).save(saved.capture());
+        assertThat(saved.getValue().getExpiresAt()).isAfter(Instant.now());
     }
 
     @Test
-    void _02_ShouldMarkTokenValidatedAndReturnUser_WhenTokenIsValid() {
-        ActivationToken activationToken = ActivationToken.builder()
-                .id(1L).user(user).token("raw-token")
-                .createdAt(Instant.now()).expiresAt(Instant.now().plus(1, ChronoUnit.HOURS))
-                .build();
-        when(activationTokenRepository.findByToken("raw-token")).thenReturn(Optional.of(activationToken));
+    void _02_ShouldMarkTheCodeValidated_WhenItIsCorrect() {
+        ActivationToken token = pending(0);
+        found(token);
 
-        User result = activationTokenService.validate("raw-token");
+        assertThat(service.validate("ada@example.com", "123456")).isEqualTo(user);
 
-        assertThat(result).isEqualTo(user);
-        assertThat(activationToken.getValidatedAt()).isNotNull();
-        verify(activationTokenRepository).save(activationToken);
+        assertThat(token.getValidatedAt()).isNotNull();
     }
 
     @Test
-    void _03_ShouldThrowException_WhenTokenIsMissing() {
-        when(activationTokenRepository.findByToken("missing")).thenReturn(Optional.empty());
+    void _03_ShouldCountTheAttempt_WhenTheCodeIsWrong() {
+        ActivationToken token = pending(0);
+        found(token);
 
-        assertThatThrownBy(() -> activationTokenService.validate("missing"))
+        assertThatThrownBy(() -> service.validate("ada@example.com", "000000"))
+                .isInstanceOf(InvalidTokenException.class);
+
+        assertThat(token.getAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    void _04_ShouldRejectTheRightCode_WhenAttemptsAreExhausted() {
+        found(pending(5));
+
+        assertThatThrownBy(() -> service.validate("ada@example.com", "123456"))
                 .isInstanceOf(InvalidTokenException.class);
     }
 
     @Test
-    void _04_ShouldThrowException_WhenTokenIsAlreadyValidated() {
-        ActivationToken activationToken = ActivationToken.builder()
-                .id(1L).user(user).token("raw-token")
-                .createdAt(Instant.now()).expiresAt(Instant.now().plus(1, ChronoUnit.HOURS))
-                .validatedAt(Instant.now())
-                .build();
-        when(activationTokenRepository.findByToken("raw-token")).thenReturn(Optional.of(activationToken));
+    void _05_ShouldThrowInvalidToken_WhenTheEmailIsUnknown() {
+        when(userRepository.findByEmailIgnoreCase("nobody@example.com")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> activationTokenService.validate("raw-token"))
+        assertThatThrownBy(() -> service.validate("nobody@example.com", "123456"))
                 .isInstanceOf(InvalidTokenException.class);
 
         verify(activationTokenRepository, never()).save(any());
     }
 
     @Test
-    void _05_ShouldThrowException_WhenTokenIsExpired() {
-        ActivationToken activationToken = ActivationToken.builder()
-                .id(1L).user(user).token("raw-token")
-                .createdAt(Instant.now().minus(2, ChronoUnit.DAYS))
-                .expiresAt(Instant.now().minus(1, ChronoUnit.DAYS))
-                .build();
-        when(activationTokenRepository.findByToken("raw-token")).thenReturn(Optional.of(activationToken));
+    void _06_ShouldRefuseANewCode_WhenOneWasJustSent() {
+        when(activationTokenRepository.findByUser(user)).thenReturn(Optional.of(pending(0)));
 
-        assertThatThrownBy(() -> activationTokenService.validate("raw-token"))
-                .isInstanceOf(InvalidTokenException.class);
+        assertThat(service.canIssue(user)).isFalse();
+    }
+
+    private ActivationToken pending(int attempts) {
+        return ActivationToken.builder()
+                .user(user).token("123456").attempts(attempts)
+                .createdAt(Instant.now()).expiresAt(Instant.now().plus(10, ChronoUnit.MINUTES))
+                .build();
+    }
+
+    private void found(ActivationToken token) {
+        when(userRepository.findByEmailIgnoreCase("ada@example.com")).thenReturn(Optional.of(user));
+        when(activationTokenRepository.findByUser(user)).thenReturn(Optional.of(token));
     }
 }
