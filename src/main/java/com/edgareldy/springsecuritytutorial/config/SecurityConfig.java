@@ -1,5 +1,8 @@
 package com.edgareldy.springsecuritytutorial.config;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
 import com.edgareldy.springsecuritytutorial.filter.RateLimitFilter;
 import com.edgareldy.springsecuritytutorial.security.CustomAccessDeniedHandler;
 import com.edgareldy.springsecuritytutorial.security.CustomAuthenticationEntryPoint;
@@ -130,6 +133,18 @@ public class SecurityConfig {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(Duration.ZERO), notBlacklisted));
         return decoder;
+    }
+
+    // Account state is checked after the password, so that only its owner can
+    // learn that an account is locked or not activated.
+    @Bean
+    public DaoAuthenticationProvider authenticationProvider(
+            UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        provider.setPreAuthenticationChecks(user -> { });
+        provider.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
+        return provider;
     }
 
     @Bean

@@ -231,6 +231,16 @@ class AuthFlowIT {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void _12_ShouldNotRevealTheAccountState_WhenThePasswordIsWrong() throws Exception {
+        String email = "hidden@example.com";
+        register(email, "Str0ng-pass!");
+
+        postJson("/api/v1/auth/login", new LoginRequest(email, "Wr0ng-pass!"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+    }
+
     private void activate(String email) throws Exception {
         register(email, "Str0ng-pass!");
         mockMvc.perform(activation(email, findActivationToken(email))).andExpect(status().isOk());
