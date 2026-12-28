@@ -1,5 +1,7 @@
 package com.edgareldy.springsecuritytutorial.repository;
 
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Query;
 import com.edgareldy.springsecuritytutorial.entity.PasswordResetTokenType;
 import com.edgareldy.springsecuritytutorial.entity.User;
 import com.edgareldy.springsecuritytutorial.entity.PasswordResetToken;
@@ -30,6 +32,10 @@ public interface PasswordResetTokenRepository extends JpaRepository<PasswordRese
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<PasswordResetToken> findByUserAndType(User user, PasswordResetTokenType type);
+
+    /** Takes no lock: it only tells which account to lock before the token row. */
+    @Query("select t.user.id from PasswordResetToken t where t.token = :token")
+    Optional<Long> findUserIdByToken(@Param("token") String token);
 
     void deleteByUser(User user);
 
