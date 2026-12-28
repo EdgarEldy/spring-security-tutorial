@@ -449,15 +449,15 @@ Technical foundation shared by the whole project, to be merged first into `devel
 
 | Method | URL | Description | Access |
 |---|---|---|---|
-| GET | `/api/roles` | List of roles | ADMIN |
-| POST | `/api/roles` | Create a role | ADMIN |
-| PUT | `/api/roles/{id}` | Update a role | ADMIN |
-| DELETE | `/api/roles/{id}` | Delete a role | ADMIN |
-| GET | `/api/permissions` | List of permissions | ADMIN |
-| POST | `/api/permissions` | Create a permission | ADMIN |
-| DELETE | `/api/permissions/{id}` | Delete a permission | ADMIN |
-| POST | `/api/roles/{roleId}/permissions/{permissionId}` | Assign a permission to a role | ADMIN |
-| DELETE | `/api/roles/{roleId}/permissions/{permissionId}` | Remove a permission from a role | ADMIN |
+| GET | `/api/v1/roles` | List of roles | ADMIN |
+| POST | `/api/v1/roles` | Create a role | ADMIN |
+| PUT | `/api/v1/roles/{id}` | Update a role | ADMIN |
+| DELETE | `/api/v1/roles/{id}` | Delete a role | ADMIN |
+| GET | `/api/v1/permissions` | List of permissions | ADMIN |
+| POST | `/api/v1/permissions` | Create a permission | ADMIN |
+| DELETE | `/api/v1/permissions/{id}` | Delete a permission | ADMIN |
+| POST | `/api/v1/roles/{roleId}/permissions/{permissionId}` | Assign a permission to a role | ADMIN |
+| DELETE | `/api/v1/roles/{roleId}/permissions/{permissionId}` | Remove a permission from a role | ADMIN |
 | POST | `/api/v1/users/{userId}/roles/{roleId}` | Assign a role to a user | ADMIN |
 | DELETE | `/api/v1/users/{userId}/roles/{roleId}` | Remove a role from a user | ADMIN |
 
@@ -503,7 +503,7 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `existsByPermissions_Id`), mirroring the non-empty-category rule from `spring-boot-tutorial`.
   Not explicitly required by this section of the README, but avoids a raw foreign key
   violation surfacing as an unhelpful 500.
-- **`GET /api/roles` and `GET /api/permissions` return a plain `List<T>`, not
+- **`GET /api/v1/roles` and `GET /api/v1/permissions` return a plain `List<T>`, not
   `PageResponse<T>`**, unlike `GET /api/users`: the README describes these as a plain "list",
   not a paginated one, and both tables are expected to stay small (admin-managed reference
   data).
@@ -516,6 +516,8 @@ Technical foundation shared by the whole project, to be merged first into `devel
   and adds case-insensitive unique indexes. Every new account receives the `USER` role.
 - **Deleting and locking accounts require a permission** (`hasPermission`), not only a role.
 - **The first administrator comes from `APP_ADMIN_EMAIL` and `APP_ADMIN_PASSWORD`.**
+- **`PATCH /api/v1/roles/{roleId}/permissions` and `PATCH /api/v1/users/{userId}/roles`** take
+  `add` and `remove` id lists and apply them in one transaction.
 
 ## feature/tokens
 
