@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.repository;
 
+import com.edgareldy.springsecuritytutorial.entity.PasswordResetTokenType;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.edgareldy.springsecuritytutorial.entity.PasswordResetToken;
@@ -45,7 +46,7 @@ class PasswordResetTokenRepositoryTest {
     @Test
     void _01_ShouldReturnMatchingToken_WhenFindingByToken() {
         passwordResetTokenRepository.save(PasswordResetToken.builder()
-                .user(user).token("raw-token").type("PASSWORD_RESET")
+                .user(user).token("raw-token").type(PasswordResetTokenType.LINK).createdAt(Instant.now())
                 .expiryDate(Instant.now().plus(1, ChronoUnit.HOURS))
                 .build());
 
@@ -64,11 +65,11 @@ class PasswordResetTokenRepositoryTest {
     @Test
     void _03_ShouldRemoveOnlyExpiredTokens_WhenDeletingByExpiryDateBefore() {
         PasswordResetToken expired = passwordResetTokenRepository.save(PasswordResetToken.builder()
-                .user(user).token("expired-token").type("PASSWORD_RESET")
+                .user(user).token("expired-token").type(PasswordResetTokenType.LINK).createdAt(Instant.now())
                 .expiryDate(Instant.now().minus(1, ChronoUnit.HOURS))
                 .build());
         PasswordResetToken active = passwordResetTokenRepository.save(PasswordResetToken.builder()
-                .user(user).token("active-token").type("PASSWORD_RESET")
+                .user(user).token("active-token").type(PasswordResetTokenType.LINK).createdAt(Instant.now())
                 .expiryDate(Instant.now().plus(1, ChronoUnit.HOURS))
                 .build());
 
