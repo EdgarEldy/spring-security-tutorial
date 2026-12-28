@@ -1,5 +1,7 @@
 package com.edgareldy.springsecuritytutorial.controller;
 
+import org.springframework.web.bind.annotation.PatchMapping;
+import com.edgareldy.springsecuritytutorial.dto.role.UpdateRolePermissionsRequest;
 import com.edgareldy.springsecuritytutorial.dto.common.ApiResponse;
 import com.edgareldy.springsecuritytutorial.dto.role.RoleRequest;
 import com.edgareldy.springsecuritytutorial.dto.role.RoleResponse;
@@ -31,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Project : spring-security-tutorial
  */
 @RestController
-@RequestMapping("/api/roles")
+@RequestMapping("/api/v1/roles")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
 public class RoleController {
@@ -63,6 +65,14 @@ public class RoleController {
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         roleService.delete(id);
         return ResponseEntity.ok(ApiResponse.success(null, "Role deleted successfully"));
+    }
+
+    @PatchMapping("/{roleId}/permissions")
+    @Operation(summary = "Add and remove permissions of a role")
+    public ResponseEntity<ApiResponse<RoleResponse>> updatePermissions(
+            @PathVariable Long roleId, @Valid @RequestBody UpdateRolePermissionsRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                roleService.updatePermissions(roleId, request), "Role permissions updated successfully"));
     }
 
     @PostMapping("/{roleId}/permissions/{permissionId}")

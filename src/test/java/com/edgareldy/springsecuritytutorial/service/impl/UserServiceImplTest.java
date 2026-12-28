@@ -1,5 +1,7 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import java.util.Set;
+import com.edgareldy.springsecuritytutorial.dto.user.UpdateUserRolesRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -346,5 +348,17 @@ class UserServiceImplTest {
 
         assertThatThrownBy(() -> userService.createUser(request))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void _26_ShouldAddRoles_WhenUpdatingInBatch() {
+        Role role = Role.builder().id(1L).roleName("ADMIN").build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(roleRepository.findAllById(Set.of(1L))).thenReturn(List.of(role));
+        when(userRepository.save(user)).thenReturn(user);
+
+        userService.updateRoles(1L, new UpdateUserRolesRequest(Set.of(1L), null));
+
+        assertThat(user.getRoles()).containsExactly(role);
     }
 }
