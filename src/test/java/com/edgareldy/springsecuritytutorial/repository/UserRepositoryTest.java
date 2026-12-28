@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.repository;
 
+import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.edgareldy.springsecuritytutorial.entity.Permission;
@@ -42,6 +43,9 @@ class UserRepositoryTest {
     @Autowired
     private EntityManager entityManager;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void setUp() {
         userRepository.save(User.builder()
@@ -78,9 +82,9 @@ class UserRepositoryTest {
 
     @Test
     void _04_ShouldKeepRolesAndPermissionsUsable_WhenUserDetached() {
-        Permission permission = permissionRepository.save(Permission.builder().resource("USER").action("READ").build());
+        Permission permission = permissionRepository.save(Permission.builder().resource("REPORT").action("READ").build());
         Role role = roleRepository.save(Role.builder()
-                .roleName("ADMIN")
+                .roleName("AUDITOR")
                 .permissions(new HashSet<>(Set.of(permission)))
                 .build());
         User user = userRepository.findByEmailIgnoreCase("ada@example.com").orElseThrow();
@@ -91,9 +95,21 @@ class UserRepositoryTest {
 
         User reloaded = userRepository.findById(user.getId()).orElseThrow();
 
-        assertThat(reloaded.getRoles()).extracting(Role::getRoleName).containsExactly("ADMIN");
+        assertThat(reloaded.getRoles()).extracting(Role::getRoleName).containsExactly("AUDITOR");
         assertThat(reloaded.getRoles().iterator().next().getPermissions())
                 .extracting(Permission::getResource, Permission::getAction)
-                .containsExactly(Tuple.tuple("USER", "READ"));
+                .containsExactly(Tuple.tuple("REPORT", "READ"));
+    }
+
+    @Test
+    void _05_ShouldDeleteOwnedTokens_WhenUserIsDeleted() {
+        User user = userRepository.findByEmailIgnoreCase("ada@example.com").orElseThrow();
+        jdbcTemplate.update("INSERT INTO activation_tokens (user_id, token, created_at) VALUES (?, 't', NOW())",
+                user.getId());
+
+        userRepository.delete(user);
+        userRepository.flush();
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activation_tokens", Long.class)).isZero();
     }
 }

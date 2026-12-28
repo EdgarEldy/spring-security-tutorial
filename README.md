@@ -338,7 +338,8 @@ Technical foundation shared by the whole project, to be merged first into `devel
 - [x] `AsyncConfig` (`@EnableAsync`, dedicated `ThreadPoolTaskExecutor` for sending emails)
 - [x] `SchedulingConfig` (`@EnableScheduling`)
 - [x] Multi-stage `Dockerfile` + `docker-compose.yml` (app + PostgreSQL + MailHog to test emails locally)
-- [x] `.github/workflows/ci.yml`: Maven build + tests
+- [x] `.github/workflows/ci.yml`: Maven build + tests, run only on the pull request from `develop` into `master`
+- [x] Correlation id filter (`X-Correlation-ID`) and ArchUnit layering tests
 - [x] Branch `README` explaining the configuration choices (see below)
 
 ### Configuration notes
@@ -372,6 +373,13 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `DisabledException`** even though `SecurityConfig` and the login flow only arrive in
   `feature/auth`: `spring-boot-starter-security` is already a dependency, and centralizing the
   401 mapping here avoids revisiting this class later.
+
+- **The CI pipeline only runs on the `develop` to `master` pull request.** Feature branches are
+  validated locally with `./mvnw clean verify` before being merged.
+- **Client errors are never reported as 500.** Malformed requests, unknown routes, unsupported
+  methods and media types have their own handlers, and a database constraint violation is a 409.
+- **Logs carry a correlation id and no email addresses.** `LoggingAspect` masks secrets and
+  personal data, and `CorrelationIdFilter` only reuses client values that match a strict pattern.
 
 ## feature/users
 
@@ -426,6 +434,9 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `UserService.createUser`, called for the first time by `feature/auth`'s
   `AuthServiceImpl.register`; there is deliberately no public user-creation endpoint outside
   registration.
+- **One password policy, `@ValidPassword`:** at least 8 characters, no spaces, an uppercase
+  letter, a digit, a special character, and no more than the 72 bytes BCrypt can hash.
+- **Deleting a user cascades** to its role assignments and tokens (`V3`).
 
 ## feature/roles-permissions
 
@@ -496,6 +507,10 @@ Technical foundation shared by the whole project, to be merged first into `devel
   "not assigned" without an extra existence query.
 - **`UserResponse` now includes `roles`** (role names only, not their permissions). Every
   existing construction site from `feature/users` (mapper, tests) was updated accordingly.
+- **`V4` seeds the `ADMIN` and `USER` roles** and the `USER:DELETE` / `USER:LOCK` permissions,
+  and adds case-insensitive unique indexes. Every new account receives the `USER` role.
+- **Deleting and locking accounts require a permission** (`hasPermission`), not only a role.
+- **The first administrator comes from `APP_ADMIN_EMAIL` and `APP_ADMIN_PASSWORD`.**
 
 ## feature/tokens
 

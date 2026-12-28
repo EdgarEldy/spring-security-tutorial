@@ -79,7 +79,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasPermission('USER', 'DELETE')")
     @Operation(summary = "Delete a user account")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         userService.delete(id);
@@ -87,7 +87,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/lock")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasPermission('USER', 'LOCK')")
     @Operation(summary = "Lock a user account")
     public ResponseEntity<ApiResponse<UserResponse>> lock(@PathVariable Long id) {
         Long currentUserId = userService.findByEmail(currentAuthentication().getName()).id();
@@ -95,7 +95,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/unlock")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasPermission('USER', 'LOCK')")
     @Operation(summary = "Unlock a user account")
     public ResponseEntity<ApiResponse<UserResponse>> unlock(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(userService.unlock(id), "User unlocked successfully"));

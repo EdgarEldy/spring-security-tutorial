@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.dto.permission;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -13,9 +14,11 @@ import jakarta.validation.constraints.NotBlank;
 public record PermissionRequest(
 
         @NotBlank(message = "Resource must not be blank")
+        @Size(max = 50, message = "Resource must be at most 50 characters long")
         String resource,
 
         @NotBlank(message = "Action must not be blank")
+        @Size(max = 50, message = "Action must be at most 50 characters long")
         String action
 ) {
 
