@@ -551,6 +551,11 @@ This branch does not expose public endpoints: it provides the generation/validat
   `BlacklistedTokenService`, and `EmailService` are consumed directly by `feature/auth`'s
   `AuthServiceImpl`, not exposed as DTOs/endpoints, per the README's description of this
   branch.
+- **Activation and mobile password reset use six digit codes** with five attempts; a new code
+  cannot be requested within a minute, nor while an exhausted one is still valid.
+- **Refresh tokens are opaque, single use and stored as SHA-256 hashes.**
+- **Emails are Thymeleaf templates**, retried with Spring Retry. The reset link targets
+  `APP_FRONTEND_URL`, which replaces `APP_BASE_URL`.
 
 ## feature/auth
 
