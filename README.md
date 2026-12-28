@@ -406,6 +406,9 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `UserService.createUser`, called for the first time by `feature/auth`'s
   `AuthServiceImpl.register`; there is deliberately no public user-creation endpoint outside
   registration.
+- **One password policy, `@ValidPassword`:** at least 8 characters, no spaces, an uppercase
+  letter, a digit, a special character, and no more than the 72 bytes BCrypt can hash.
+- **Deleting a user cascades** to its role assignments and tokens (`V3`).
 
 ## feature/roles-permissions
 
