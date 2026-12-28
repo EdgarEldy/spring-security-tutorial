@@ -347,6 +347,9 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `feature/auth`: `spring-boot-starter-security` is already a dependency, and centralizing the
   401 mapping here avoids revisiting this class later.
 
+- **Developer tooling:** JaCoCo coverage report (`target/site/jacoco`), devtools, Prometheus and
+  tracing, the `appinfo` actuator endpoint, and `compose.dev.yml`, started automatically when
+  `DOCKER_COMPOSE_ENABLED=true`.
 - **The CI pipeline only runs on the `develop` to `master` pull request.** Feature branches are
   validated locally with `./mvnw clean verify` before being merged.
 - **Client errors are never reported as 500.** Malformed requests, unknown routes, unsupported
