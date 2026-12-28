@@ -1,0 +1,16 @@
+# Backing services only, started by spring-boot-docker-compose when
+# DOCKER_COMPOSE_ENABLED=true. docker-compose.yml also builds the application.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-spring_security_tutorial}
+      POSTGRES_USER: ${POSTGRES_USER:-spring_security_tutorial}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spring_security_tutorial}
+    ports:
+      - "${DEV_DB_PORT:-5432}:5432"
+  mailhog:
+    image: mailhog/mailhog
+    ports:
+      - "${DEV_SMTP_PORT:-1025}:1025"
+      - "${DEV_MAILHOG_PORT:-8025}:8025"
