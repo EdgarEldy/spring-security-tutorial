@@ -310,7 +310,8 @@ Technical foundation shared by the whole project, to be merged first into `devel
 - [x] `AsyncConfig` (`@EnableAsync`, dedicated `ThreadPoolTaskExecutor` for sending emails)
 - [x] `SchedulingConfig` (`@EnableScheduling`)
 - [x] Multi-stage `Dockerfile` + `docker-compose.yml` (app + PostgreSQL + MailHog to test emails locally)
-- [x] `.github/workflows/ci.yml`: Maven build + tests
+- [x] `.github/workflows/ci.yml`: Maven build + tests, run only on the pull request from `develop` into `master`
+- [x] Correlation id filter (`X-Correlation-ID`) and ArchUnit layering tests
 - [x] Branch `README` explaining the configuration choices (see below)
 
 ### Configuration notes
@@ -344,6 +345,13 @@ Technical foundation shared by the whole project, to be merged first into `devel
   `DisabledException`** even though `SecurityConfig` and the login flow only arrive in
   `feature/auth`: `spring-boot-starter-security` is already a dependency, and centralizing the
   401 mapping here avoids revisiting this class later.
+
+- **The CI pipeline only runs on the `develop` to `master` pull request.** Feature branches are
+  validated locally with `./mvnw clean verify` before being merged.
+- **Client errors are never reported as 500.** Malformed requests, unknown routes, unsupported
+  methods and media types have their own handlers, and a database constraint violation is a 409.
+- **Logs carry a correlation id and no email addresses.** `LoggingAspect` masks secrets and
+  personal data, and `CorrelationIdFilter` only reuses client values that match a strict pattern.
 
 ## feature/users
 
