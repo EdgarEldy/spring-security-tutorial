@@ -507,6 +507,10 @@ Technical foundation shared by the whole project, to be merged first into `devel
   "not assigned" without an extra existence query.
 - **`UserResponse` now includes `roles`** (role names only, not their permissions). Every
   existing construction site from `feature/users` (mapper, tests) was updated accordingly.
+- **`V4` seeds the `ADMIN` and `USER` roles** and the `USER:DELETE` / `USER:LOCK` permissions,
+  and adds case-insensitive unique indexes. Every new account receives the `USER` role.
+- **Deleting and locking accounts require a permission** (`hasPermission`), not only a role.
+- **The first administrator comes from `APP_ADMIN_EMAIL` and `APP_ADMIN_PASSWORD`.**
 
 ## feature/tokens
 
