@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -224,5 +225,14 @@ class RoleControllerTest {
 
         mockMvc.perform(delete("/api/v1/roles/1/permissions/99"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void _18_ShouldReturn400_WhenABatchChangesNothing() throws Exception {
+        mockMvc.perform(patch("/api/v1/roles/1/permissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
     }
 }
