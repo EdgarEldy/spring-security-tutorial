@@ -34,6 +34,10 @@ jwt:
 
 app:
   frontend-url: ${APP_FRONTEND_URL:http://localhost:4200}
+  rate-limit:
+    enabled: true
+    capacity: 10
+    period: 1m
   mail:
     from: ${MAIL_FROM:noreply@spring-security-tutorial.local}
   bootstrap:
