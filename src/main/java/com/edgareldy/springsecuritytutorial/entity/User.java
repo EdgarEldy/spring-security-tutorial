@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.entity;
 
+import org.hibernate.annotations.DynamicUpdate;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -31,6 +32,9 @@ import org.springframework.security.core.userdetails.UserDetails;
  * Project : spring-security-tutorial
  */
 @Entity
+// Write only the changed columns, so that a concurrent profile update cannot
+// restore an old password hash or lock state it had read earlier.
+@DynamicUpdate
 @Table(name = "users")
 @Getter
 @Setter
