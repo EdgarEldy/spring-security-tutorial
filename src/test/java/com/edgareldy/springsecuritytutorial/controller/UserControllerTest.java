@@ -40,11 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * {@link UserService} mocked. Servlet filters are disabled (no CSRF/default
  * auth noise), but {@link MethodSecurityConfig} is imported so
  * {@code @PreAuthorize} is genuinely enforced against the
- * {@code @WithMockUser} principal in each test. {@code JwtService},
- * {@code BlacklistedTokenService} and {@code UserDetailsServiceImpl} are
- * mocked purely so the context loads, since {@code @WebMvcTest}
- * auto-includes {@code JwtAuthFilter} as a {@code Filter} bean regardless
- * of {@code addFilters}.
+ * {@code @WithMockUser} principal in each test.
  * <p>
  * Created by edgar.muhamyangabo on 7/9/26
  * Author : edgar.muhamyangabo

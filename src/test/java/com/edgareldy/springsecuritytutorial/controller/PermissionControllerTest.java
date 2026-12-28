@@ -36,10 +36,6 @@ import org.springframework.test.web.servlet.MockMvc;
  * {@link PermissionService} mocked. {@link MethodSecurityConfig} and
  * {@link CustomPermissionEvaluator} are imported so the class-level
  * {@code @PreAuthorize("hasRole('ADMIN')")} is genuinely enforced.
- * {@code JwtService}, {@code BlacklistedTokenService} and
- * {@code UserDetailsServiceImpl} are mocked purely so the context loads,
- * since {@code @WebMvcTest} auto-includes {@code JwtAuthFilter} as a
- * {@code Filter} bean regardless of {@code addFilters}.
  * <p>
  * Created by edgar.muhamyangabo on 7/9/26
  * Author : edgar.muhamyangabo

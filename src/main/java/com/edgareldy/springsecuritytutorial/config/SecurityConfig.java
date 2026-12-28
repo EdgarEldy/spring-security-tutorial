@@ -44,8 +44,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * Wires the stateless, JWT-based {@link SecurityFilterChain}: no sessions,
  * no CSRF (a stateless API using bearer tokens is not vulnerable to the
  * cookie-based CSRF attack this protects against), the auth endpoints
- * public, everything else authenticated, {@link JwtAuthFilter} inserted
- * ahead of the standard username/password filter, and the custom 401/403
+ * public, everything else authenticated, JWTs verified by the
+ * OAuth2 resource server, rate limited public endpoints, and the custom 401/403
  * handlers. {@code PasswordEncoder} is declared separately in
  * {@code PasswordEncoderConfig} (needed since feature/users, before this
  * filter chain existed) and just reused here via the auto-configured

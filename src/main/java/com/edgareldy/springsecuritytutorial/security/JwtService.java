@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Generates and parses the JWTs issued on login and consumed by
- * {@code JwtAuthFilter} on every subsequent request. Claims: {@code sub}
+ * the resource server on every subsequent request. Claims: {@code sub}
  * (email), {@code jti} (random id, used for blacklisting on logout),
  * {@code roles}, {@code permissions}, {@code iat}, {@code exp}.
  * <p>

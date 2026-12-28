@@ -33,11 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * MockMvc integration tests for {@link AuthController}, with
  * {@link AuthService} mocked. Servlet filters are disabled, so
  * {@code /me} and {@code /logout} rely on {@code @WithMockUser} rather
- * than a real JWT going through {@code JwtAuthFilter}. {@code JwtAuthFilter}
- * itself still needs to be instantiated though, since {@code @WebMvcTest}
- * auto-includes any {@code Filter} bean regardless of {@code addFilters};
- * its own collaborators ({@link JwtService}, {@link BlacklistedTokenService},
- * {@link UserDetailsServiceImpl}) are mocked purely so the context loads.
+ * than a real JWT.
  * <p>
  * Created by edgar.muhamyangabo on 7/10/26
  * Author : edgar.muhamyangabo

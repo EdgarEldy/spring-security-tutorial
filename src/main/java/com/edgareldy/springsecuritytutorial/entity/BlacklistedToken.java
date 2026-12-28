@@ -20,7 +20,7 @@ import lombok.Setter;
 /**
  * JPA entity mapping the {@code blacklisted_tokens} table. Recorded by
  * {@code BlacklistedTokenService} when a user logs out, so
- * {@code JwtAuthFilter} (feature/auth) can reject a JWT by {@code jti} even
+ * the JWT decoder can reject a JWT by {@code jti} even
  * though the token itself has not expired yet.
  * <p>
  * Created by edgar.muhamyangabo on 7/9/26

@@ -36,7 +36,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * returned by this method has a fully usable
      * {@link User#getAuthorities()} even after the transaction/session
      * that loaded it has closed (e.g. once {@code UserDetailsServiceImpl}
-     * hands it back to {@code JwtAuthFilter}).
+     * hands it to the JWT converter).
      */
     @EntityGraph(attributePaths = {"roles", "roles.permissions"})
     Optional<User> findByEmailIgnoreCase(String email);
