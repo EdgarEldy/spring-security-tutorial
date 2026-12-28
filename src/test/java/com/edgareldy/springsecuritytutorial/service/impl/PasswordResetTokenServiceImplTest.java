@@ -1,5 +1,7 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import static org.mockito.Mockito.inOrder;
+import org.mockito.InOrder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -132,6 +134,29 @@ class PasswordResetTokenServiceImplTest {
                 .thenReturn(Optional.of(token));
 
         assertThat(service.canIssueOtp(user)).isFalse();
+    }
+
+    @Test
+    void _09_ShouldLockTheAccountFirst_WhenACodeIsChecked() {
+        codeFound(code(0));
+
+        service.verifyOtp("ada@example.com", "123456");
+
+        InOrder order = inOrder(userRepository, passwordResetTokenRepository);
+        order.verify(userRepository).lockById(1L);
+        order.verify(passwordResetTokenRepository).findByUserAndType(user, PasswordResetTokenType.OTP);
+    }
+
+    @Test
+    void _10_ShouldLockTheAccountFirst_WhenALinkIsConsumed() {
+        linkFound(Instant.now().plus(1, ChronoUnit.HOURS));
+        when(passwordResetTokenRepository.findUserIdByToken("raw-token")).thenReturn(Optional.of(1L));
+
+        service.validateAndConsume("raw-token");
+
+        InOrder order = inOrder(userRepository, passwordResetTokenRepository);
+        order.verify(userRepository).lockById(1L);
+        order.verify(passwordResetTokenRepository).findByToken("raw-token");
     }
 
     private PasswordResetToken code(int attempts) {

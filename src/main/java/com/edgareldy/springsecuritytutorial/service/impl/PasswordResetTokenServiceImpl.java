@@ -67,6 +67,9 @@ public class PasswordResetTokenServiceImpl implements PasswordResetTokenService 
     @Override
     @Transactional(noRollbackFor = InvalidTokenException.class)
     public User validateAndConsume(String token) {
+        // Lock order is always the account, then its token, as when a token is issued.
+        // The opposite order lets the two requests deadlock.
+        passwordResetTokenRepository.findUserIdByToken(token).ifPresent(userRepository::lockById);
         PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(token)
                 .filter(found -> found.getType() == PasswordResetTokenType.LINK)
                 .orElseThrow(() -> new InvalidTokenException("Invalid password reset token"));
@@ -120,6 +123,7 @@ public class PasswordResetTokenServiceImpl implements PasswordResetTokenService 
     private PasswordResetToken checkOtp(String email, String otp) {
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new InvalidTokenException(INVALID_CODE));
+        userRepository.lockById(user.getId());
         PasswordResetToken resetToken = passwordResetTokenRepository
                 .findByUserAndType(user, PasswordResetTokenType.OTP)
                 .orElseThrow(() -> new InvalidTokenException(INVALID_CODE));
