@@ -102,6 +102,9 @@ public class UserServiceImpl implements UserService {
         }
         User user = getUserOrThrow(id);
         user.setAccountLocked(true);
+        // Unlocking later must not revive sessions opened before the lock.
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        refreshTokenService.revokeAll(user);
         return userMapper.toResponse(userRepository.save(user));
     }
 

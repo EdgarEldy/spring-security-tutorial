@@ -409,4 +409,15 @@ class UserServiceImplTest {
 
         assertThat(user.getRoles()).containsExactly(role);
     }
+
+    @Test
+    void _31_ShouldRevokeSessions_WhenAnAccountIsLocked() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        userService.lock(1L, 2L);
+
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+        verify(refreshTokenService).revokeAll(user);
+    }
 }
