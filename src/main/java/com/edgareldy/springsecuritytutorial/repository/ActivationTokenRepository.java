@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.repository;
 
+import com.edgareldy.springsecuritytutorial.entity.User;
 import com.edgareldy.springsecuritytutorial.entity.ActivationToken;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
@@ -24,6 +25,11 @@ public interface ActivationTokenRepository extends JpaRepository<ActivationToken
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<ActivationToken> findByToken(String token);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<ActivationToken> findByUser(User user);
+
+    void deleteByUser(User user);
 
     void deleteAllByExpiresAtBefore(Instant instant);
 }
