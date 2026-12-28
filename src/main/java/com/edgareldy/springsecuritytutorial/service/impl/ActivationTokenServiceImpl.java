@@ -74,6 +74,8 @@ public class ActivationTokenServiceImpl implements ActivationTokenService {
         // Unknown address and wrong code answer alike, so accounts cannot be probed.
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new InvalidTokenException(INVALID_CODE));
+        // Same order as when a code is issued, so the two cannot deadlock.
+        userRepository.lockById(user.getId());
         ActivationToken activationToken = activationTokenRepository.findByUser(user)
                 .orElseThrow(() -> new InvalidTokenException(INVALID_CODE));
         if (activationToken.getValidatedAt() != null
