@@ -30,7 +30,9 @@ public class UserDetailsJwtConverter implements Converter<Jwt, AbstractAuthentic
     public AbstractAuthenticationToken convert(Jwt jwt) {
         User user = (User) userDetailsService.loadUserByUsername(jwt.getSubject());
         Number version = jwt.getClaim(JwtService.VERSION_CLAIM);
-        if (!user.isEnabled() || !user.isAccountNonLocked()
+        Number id = jwt.getClaim(JwtService.USER_ID_CLAIM);
+        if (id == null || !Long.valueOf(id.longValue()).equals(user.getId())
+                || !user.isEnabled() || !user.isAccountNonLocked()
                 || version == null || version.intValue() != user.getTokenVersion()) {
             throw new InvalidBearerTokenException("Token is no longer valid for this account");
         }

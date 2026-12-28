@@ -19,7 +19,7 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 class UserDetailsJwtConverterTest {
 
     private final User user = User.builder()
-            .email("jane@example.com").enabled(true).accountLocked(false).tokenVersion(1).build();
+            .id(7L).email("jane@example.com").enabled(true).accountLocked(false).tokenVersion(1).build();
     private final UserDetailsJwtConverter converter = new UserDetailsJwtConverter(email -> user);
 
     @Test
@@ -41,6 +41,6 @@ class UserDetailsJwtConverterTest {
 
     private Jwt jwt(long version) {
         return Jwt.withTokenValue("value").header("alg", "HS256")
-                .subject("jane@example.com").claim(JwtService.VERSION_CLAIM, version).build();
+                .subject("jane@example.com").claim(JwtService.VERSION_CLAIM, version).claim(JwtService.USER_ID_CLAIM, 7L).build();
     }
 }
