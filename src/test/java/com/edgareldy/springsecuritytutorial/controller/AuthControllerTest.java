@@ -17,10 +17,7 @@ import com.edgareldy.springsecuritytutorial.dto.auth.LoginRequest;
 import com.edgareldy.springsecuritytutorial.dto.auth.RegisterRequest;
 import com.edgareldy.springsecuritytutorial.dto.auth.ResetPasswordRequest;
 import com.edgareldy.springsecuritytutorial.dto.user.UserResponse;
-import com.edgareldy.springsecuritytutorial.security.JwtService;
-import com.edgareldy.springsecuritytutorial.security.UserDetailsServiceImpl;
 import com.edgareldy.springsecuritytutorial.service.AuthService;
-import com.edgareldy.springsecuritytutorial.service.BlacklistedTokenService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,22 +56,13 @@ class AuthControllerTest {
     @MockitoBean
     private AuthService authService;
 
-    @MockitoBean
-    private JwtService jwtService;
-
-    @MockitoBean
-    private BlacklistedTokenService blacklistedTokenService;
-
-    @MockitoBean
-    private UserDetailsServiceImpl userDetailsService;
-
     @Test
     void _01_ShouldReturnCreatedUser_WhenRegistrationSucceeds() throws Exception {
-        RegisterRequest request = new RegisterRequest("Jane", "Doe", "jane@example.com", "password1");
+        RegisterRequest request = new RegisterRequest("Jane", "Doe", "jane@example.com", "Str0ng-pass!", "Str0ng-pass!");
         UserResponse response = new UserResponse(1L, "Jane", "Doe", "jane@example.com", false, false, List.of());
         when(authService.register(any(RegisterRequest.class))).thenReturn(response);
 
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -86,7 +74,7 @@ class AuthControllerTest {
     void _02_ShouldRejectRegistration_WhenPayloadIsInvalid() throws Exception {
         RegisterRequest request = new RegisterRequest("", "", "not-an-email", "short");
 
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest());
@@ -96,7 +84,7 @@ class AuthControllerTest {
 
     @Test
     void _03_ShouldDelegateToService_WhenAccountIsActivated() throws Exception {
-        mockMvc.perform(get("/api/auth/activate-account").param("token", "activation-token"))
+        mockMvc.perform(get("/api/v1/auth/activate-account").param("token", "activation-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
 
@@ -108,7 +96,7 @@ class AuthControllerTest {
         LoginRequest request = new LoginRequest("jane@example.com", "password1");
         when(authService.login(any(LoginRequest.class))).thenReturn(new AuthResponse("jwt-token"));
 
-        mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -118,7 +106,7 @@ class AuthControllerTest {
     @Test
     @WithMockUser(username = "jane@example.com")
     void _05_ShouldExtractBearerTokenAndDelegateToService_WhenLogoutIsCalled() throws Exception {
-        mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer jwt-token"))
+        mockMvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer jwt-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
 
@@ -131,7 +119,7 @@ class AuthControllerTest {
         UserResponse response = new UserResponse(1L, "Jane", "Doe", "jane@example.com", true, false, List.of());
         when(authService.me()).thenReturn(response);
 
-        mockMvc.perform(get("/api/auth/me"))
+        mockMvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.email").value("jane@example.com"));
     }
@@ -140,7 +128,7 @@ class AuthControllerTest {
     void _07_ShouldDelegateToService_WhenForgotPasswordIsRequested() throws Exception {
         ForgotPasswordRequest request = new ForgotPasswordRequest("jane@example.com");
 
-        mockMvc.perform(post("/api/auth/forgot-password")
+        mockMvc.perform(post("/api/v1/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
@@ -152,7 +140,7 @@ class AuthControllerTest {
     void _08_ShouldDelegateToService_WhenPasswordIsReset() throws Exception {
         ResetPasswordRequest request = new ResetPasswordRequest("reset-token", "newPassword1");
 
-        mockMvc.perform(post("/api/auth/reset-password")
+        mockMvc.perform(post("/api/v1/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
