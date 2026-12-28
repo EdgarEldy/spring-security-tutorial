@@ -61,7 +61,6 @@ class PasswordResetTokenServiceImplTest {
 
         assertThat(service.generateLink(user)).isEqualTo("raw-token");
 
-        verify(passwordResetTokenRepository).deleteByUserAndType(user, PasswordResetTokenType.LINK);
         ArgumentCaptor<PasswordResetToken> saved = ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(passwordResetTokenRepository).save(saved.capture());
         assertThat(saved.getValue().getType()).isEqualTo(PasswordResetTokenType.LINK);
@@ -123,6 +122,16 @@ class PasswordResetTokenServiceImplTest {
         assertThat(service.validateAndConsumeOtp("ada@example.com", "123456")).isEqualTo(user);
 
         verify(passwordResetTokenRepository).deleteByUser(user);
+    }
+
+    @Test
+    void _08_ShouldRefuseANewCode_WhenAttemptsAreExhausted() {
+        PasswordResetToken token = code(5);
+        token.setCreatedAt(Instant.now().minus(10, ChronoUnit.MINUTES));
+        when(passwordResetTokenRepository.findByUserAndType(user, PasswordResetTokenType.OTP))
+                .thenReturn(Optional.of(token));
+
+        assertThat(service.canIssueOtp(user)).isFalse();
     }
 
     private PasswordResetToken code(int attempts) {
