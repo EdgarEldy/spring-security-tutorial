@@ -69,7 +69,9 @@ class PasswordResetTokenRepositoryTest {
                 .expiryDate(Instant.now().minus(1, ChronoUnit.HOURS))
                 .build());
         PasswordResetToken active = passwordResetTokenRepository.save(PasswordResetToken.builder()
-                .user(user).token("active-token").type(PasswordResetTokenType.LINK).createdAt(Instant.now())
+                .user(userRepository.save(User.builder()
+                        .firstName("Grace").lastName("Hopper").email("grace@example.com")
+                        .password("hashed").enabled(false).accountLocked(false).build())).token("active-token").type(PasswordResetTokenType.LINK).createdAt(Instant.now())
                 .expiryDate(Instant.now().plus(1, ChronoUnit.HOURS))
                 .build());
 
