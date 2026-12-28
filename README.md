@@ -625,7 +625,11 @@ Final integration branch: full authentication, depends on `users`, `roles-permis
 - **Forgot password and resend activation always answer 200**, so they do not reveal which
   addresses are registered. Emails are sent after the transaction commits.
 - **Public authentication endpoints are rate limited** per address and path
-  (`app.rate-limit.*`, 10 calls per minute, HTTP 429). The buckets are held in memory.
+  (`app.rate-limit.*`, 10 calls per minute, HTTP 429). The buckets are held in memory. Behind a
+  reverse proxy, set `server.forward-headers-strategy` or all clients share one bucket.
+- **Codes are capped at five wrong guesses per hour**, even across newly requested codes.
+- **Locking an account ends its sessions**, and account state is only disclosed to someone who
+  knows the password. Registration still says when an email is already in use.
 - **Actuator endpoints other than health require the `ADMIN` role.**
 - **`AuthFlowIT` runs with Failsafe** during `mvn verify`, without an SMTP server.
 
