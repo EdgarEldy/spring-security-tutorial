@@ -24,9 +24,13 @@ public interface AuthService {
 
     UserResponse register(RegisterRequest request);
 
-    void activateAccount(String token);
+    void resendActivation(String email);
+
+    void activateAccount(String email, String otp);
 
     AuthResponse login(LoginRequest request);
+
+    AuthResponse refresh(String refreshToken);
 
     void logout(String rawToken);
 
@@ -34,5 +38,11 @@ public interface AuthService {
 
     void forgotPassword(String email);
 
+    void forgotPasswordWithOtp(String email);
+
+    void verifyResetOtp(String email, String otp);
+
     void resetPassword(String token, String newPassword);
+
+    void resetPasswordWithOtp(String email, String otp, String newPassword);
 }

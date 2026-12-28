@@ -1,5 +1,8 @@
 package com.edgareldy.springsecuritytutorial.controller;
 
+import com.edgareldy.springsecuritytutorial.dto.auth.RefreshTokenRequest;
+import com.edgareldy.springsecuritytutorial.dto.auth.ResendActivationRequest;
+import com.edgareldy.springsecuritytutorial.dto.auth.ActivateAccountRequest;
 import com.edgareldy.springsecuritytutorial.dto.auth.AuthResponse;
 import com.edgareldy.springsecuritytutorial.dto.auth.ForgotPasswordRequest;
 import com.edgareldy.springsecuritytutorial.dto.auth.LoginRequest;
@@ -18,7 +21,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -33,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Project : spring-security-tutorial
  */
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -48,12 +50,20 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(authService.register(request), "Account registered successfully"));
     }
 
-    @GetMapping("/activate-account")
+    @PostMapping("/activate-account")
     @SecurityRequirements
-    @Operation(summary = "Activate an account using the token emailed at registration")
-    public ResponseEntity<ApiResponse<Void>> activateAccount(@RequestParam String token) {
-        authService.activateAccount(token);
+    @Operation(summary = "Activate an account with the emailed code")
+    public ResponseEntity<ApiResponse<Void>> activateAccount(@Valid @RequestBody ActivateAccountRequest request) {
+        authService.activateAccount(request.email(), request.otp());
         return ResponseEntity.ok(ApiResponse.success(null, "Account activated successfully"));
+    }
+
+    @PostMapping("/resend-activation")
+    @SecurityRequirements
+    @Operation(summary = "Send a new activation code")
+    public ResponseEntity<ApiResponse<Void>> resendActivation(@Valid @RequestBody ResendActivationRequest request) {
+        authService.resendActivation(request.email());
+        return ResponseEntity.ok(ApiResponse.success(null, "If the account awaits activation, a new code has been sent"));
     }
 
     @PostMapping("/login")
@@ -63,8 +73,15 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(authService.login(request), "Login successful"));
     }
 
+    @PostMapping("/refresh-token")
+    @SecurityRequirements
+    @Operation(summary = "Exchange a refresh token for a new pair of tokens")
+    public ResponseEntity<ApiResponse<AuthResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(authService.refresh(request.refreshToken()), "Token refreshed"));
+    }
+
     @PostMapping("/logout")
-    @Operation(summary = "Blacklist the current JWT")
+    @Operation(summary = "Blacklist the current JWT and revoke the refresh tokens")
     public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request) {
         authService.logout(extractToken(request));
         return ResponseEntity.ok(ApiResponse.success(null, "Logout successful"));
@@ -81,7 +98,7 @@ public class AuthController {
     @Operation(summary = "Request a password reset email")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         authService.forgotPassword(request.email());
-        return ResponseEntity.ok(ApiResponse.success(null, "Password reset email sent"));
+        return ResponseEntity.ok(ApiResponse.success(null, "If the account exists, a reset email has been sent"));
     }
 
     @PostMapping("/reset-password")

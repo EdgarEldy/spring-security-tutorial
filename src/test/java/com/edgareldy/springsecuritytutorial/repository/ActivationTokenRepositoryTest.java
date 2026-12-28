@@ -69,7 +69,9 @@ class ActivationTokenRepositoryTest {
                 .expiresAt(Instant.now().minus(1, ChronoUnit.DAYS))
                 .build());
         ActivationToken active = activationTokenRepository.save(ActivationToken.builder()
-                .user(user).token("active-token")
+                .user(userRepository.save(User.builder()
+                        .firstName("Grace").lastName("Hopper").email("grace@example.com")
+                        .password("hashed").enabled(false).accountLocked(false).build())).token("active-token")
                 .createdAt(Instant.now()).expiresAt(Instant.now().plus(1, ChronoUnit.DAYS))
                 .build());
 

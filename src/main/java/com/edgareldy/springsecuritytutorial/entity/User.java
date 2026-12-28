@@ -1,5 +1,9 @@
 package com.edgareldy.springsecuritytutorial.entity;
 
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.annotations.CreationTimestamp;
+import java.time.Instant;
+import org.hibernate.annotations.DynamicUpdate;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -46,6 +50,9 @@ import org.springframework.security.core.userdetails.UserDetails;
  * Project : spring-security-tutorial
  */
 @Entity
+// Write only the changed columns, so that a concurrent profile update cannot
+// restore an old password hash or lock state it had read earlier.
+@DynamicUpdate
 @Table(name = "users")
 @Getter
 @Setter
@@ -84,6 +91,17 @@ public class User implements UserDetails {
             inverseJoinColumns = @JoinColumn(name = "role_id"))
     @Builder.Default
     private Set<Role> roles = new HashSet<>();
+
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

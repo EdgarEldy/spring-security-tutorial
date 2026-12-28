@@ -1,5 +1,8 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import com.edgareldy.springsecuritytutorial.service.RefreshTokenService;
+import java.util.Set;
+import com.edgareldy.springsecuritytutorial.dto.user.UpdateUserRolesRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -61,6 +64,9 @@ class UserServiceImplTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -133,6 +139,8 @@ class UserServiceImplTest {
         when(userRepository.existsByEmailIgnoreCase("ada@example.com")).thenReturn(false);
         when(userMapper.toEntity(request)).thenReturn(mappedEntity);
         when(passwordEncoder.encode("s3cret!!")).thenReturn("hashed");
+        when(roleRepository.findByRoleNameIgnoreCase("USER"))
+                .thenReturn(Optional.of(Role.builder().id(2L).roleName("USER").build()));
         when(userRepository.save(mappedEntity)).thenReturn(mappedEntity);
         when(userMapper.toResponse(mappedEntity)).thenReturn(userResponse);
 
@@ -142,6 +150,7 @@ class UserServiceImplTest {
         verify(userRepository).save(savedUser.capture());
         assertThat(savedUser.getValue().getPassword()).isEqualTo("hashed");
         assertThat(savedUser.getValue().isEnabled()).isFalse();
+        assertThat(savedUser.getValue().getRoles()).extracting(Role::getRoleName).containsExactly("USER");
         assertThat(savedUser.getValue().isAccountLocked()).isFalse();
     }
 
@@ -357,7 +366,17 @@ class UserServiceImplTest {
     }
 
     @Test
-    void _27_ShouldHashAndSaveNewPassword_WhenPasswordIsUpdated() {
+    void _27_ShouldThrowNotFound_WhenDefaultRoleIsMissing() {
+        UserRequest request = new UserRequest("Ada", "Lovelace", "ada@example.com", "s3cret!!");
+        when(userMapper.toEntity(request)).thenReturn(User.builder().build());
+        when(roleRepository.findByRoleNameIgnoreCase("USER")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.createUser(request))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void _28_ShouldHashAndSaveNewPassword_WhenPasswordIsUpdated() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(passwordEncoder.encode("newPassword1")).thenReturn("new-hashed");
         when(userRepository.save(user)).thenReturn(user);
@@ -365,15 +384,40 @@ class UserServiceImplTest {
         userService.updatePassword(1L, "newPassword1");
 
         assertThat(user.getPassword()).isEqualTo("new-hashed");
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+        verify(refreshTokenService).revokeAll(user);
     }
 
     @Test
-    void _28_ShouldThrowNotFound_WhenUpdatedPasswordUserIsMissing() {
+    void _29_ShouldThrowNotFound_WhenUpdatedPasswordUserIsMissing() {
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.updatePassword(99L, "newPassword1"))
                 .isInstanceOf(ResourceNotFoundException.class);
 
         verify(passwordEncoder, never()).encode(any());
+    }
+
+    @Test
+    void _30_ShouldAddRoles_WhenUpdatingInBatch() {
+        Role role = Role.builder().id(1L).roleName("ADMIN").build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(roleRepository.findAllById(Set.of(1L))).thenReturn(List.of(role));
+        when(userRepository.save(user)).thenReturn(user);
+
+        userService.updateRoles(1L, new UpdateUserRolesRequest(Set.of(1L), null));
+
+        assertThat(user.getRoles()).containsExactly(role);
+    }
+
+    @Test
+    void _31_ShouldRevokeSessions_WhenAnAccountIsLocked() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        userService.lock(1L, 2L);
+
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+        verify(refreshTokenService).revokeAll(user);
     }
 }

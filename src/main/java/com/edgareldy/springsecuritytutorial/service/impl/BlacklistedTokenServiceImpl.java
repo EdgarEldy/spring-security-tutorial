@@ -1,5 +1,9 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import java.util.HexFormat;
+import java.security.NoSuchAlgorithmException;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
 import com.edgareldy.springsecuritytutorial.entity.BlacklistedToken;
 import com.edgareldy.springsecuritytutorial.entity.User;
 import com.edgareldy.springsecuritytutorial.repository.BlacklistedTokenRepository;
@@ -30,7 +34,9 @@ public class BlacklistedTokenServiceImpl implements BlacklistedTokenService {
         Instant now = Instant.now();
         BlacklistedToken blacklistedToken = BlacklistedToken.builder()
                 .user(user)
-                .token(rawJwt)
+                // Only a digest: it fits the column whatever the JWT size, and a leaked
+                // table hands out no bearer token.
+                .token(sha256(rawJwt))
                 .jti(jti)
                 .blacklistedAt(now)
                 .createdAt(now)
@@ -42,5 +48,14 @@ public class BlacklistedTokenServiceImpl implements BlacklistedTokenService {
     @Override
     public boolean isBlacklisted(String jti) {
         return blacklistedTokenRepository.existsByJti(jti);
+    }
+
+    private String sha256(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is not available", ex);
+        }
     }
 }

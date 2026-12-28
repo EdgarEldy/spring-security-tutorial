@@ -1,5 +1,8 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import java.util.Set;
+import java.util.HashSet;
+import com.edgareldy.springsecuritytutorial.dto.role.UpdateRolePermissionsRequest;
 import com.edgareldy.springsecuritytutorial.dto.role.RoleRequest;
 import com.edgareldy.springsecuritytutorial.dto.role.RoleResponse;
 import com.edgareldy.springsecuritytutorial.entity.Permission;
@@ -90,6 +93,24 @@ public class RoleServiceImpl implements RoleService {
         if (!role.getPermissions().remove(permission)) {
             throw new BusinessRuleException("Permission " + permissionId + " is not assigned to role " + roleId);
         }
+        return roleMapper.toResponse(roleRepository.save(role));
+    }
+
+    @Override
+    @Transactional
+    public RoleResponse updatePermissions(Long roleId, UpdateRolePermissionsRequest request) {
+        Role role = getRoleOrThrow(roleId);
+        Set<Long> requestedIds = new HashSet<>(request.add());
+        requestedIds.addAll(request.remove());
+        List<Permission> found = permissionRepository.findAllById(requestedIds);
+        if (found.size() != requestedIds.size()) {
+            found.forEach(permission -> requestedIds.remove(permission.getId()));
+            throw new ResourceNotFoundException("Permissions not found with ids " + requestedIds);
+        }
+        role.getPermissions().removeIf(permission -> request.remove().contains(permission.getId()));
+        found.stream()
+                .filter(permission -> request.add().contains(permission.getId()))
+                .forEach(role.getPermissions()::add);
         return roleMapper.toResponse(roleRepository.save(role));
     }
 

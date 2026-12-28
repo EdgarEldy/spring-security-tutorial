@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Loads a {@link User} by email (the JWT subject and Spring Security
  * username) for both the login {@code AuthenticationManager} and
- * {@code JwtAuthFilter}. {@link User} already implements
+ * {@link UserDetailsJwtConverter}. {@link User} already implements
  * {@link UserDetails} directly, so it is returned as-is: no separate
  * adapter type is needed.
  * <p>

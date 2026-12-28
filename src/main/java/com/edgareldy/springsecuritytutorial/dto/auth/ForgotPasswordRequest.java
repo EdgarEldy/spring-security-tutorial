@@ -4,7 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 /**
- * Payload accepted by {@code POST /api/auth/forgot-password}.
+ * Payload accepted by {@code POST /api/v1/auth/forgot-password}.
  * <p>
  * Created by edgar.muhamyangabo on 7/10/26
  * Author : edgar.muhamyangabo

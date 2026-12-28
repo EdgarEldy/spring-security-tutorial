@@ -1,5 +1,7 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import java.util.Set;
+import com.edgareldy.springsecuritytutorial.dto.role.UpdateRolePermissionsRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -235,5 +237,30 @@ class RoleServiceImplTest {
                 .isInstanceOf(ResourceNotFoundException.class);
 
         verify(permissionRepository, never()).findById(any());
+    }
+
+    @Test
+    void _17_ShouldAddAndRemovePermissions_WhenUpdatingInBatch() {
+        Permission old = Permission.builder().id(2L).resource("REPORT").action("READ").build();
+        role.getPermissions().add(old);
+        when(roleRepository.findById(1L)).thenReturn(Optional.of(role));
+        when(permissionRepository.findAllById(Set.of(1L, 2L))).thenReturn(List.of(permission, old));
+        when(roleRepository.save(role)).thenReturn(role);
+        when(roleMapper.toResponse(role)).thenReturn(roleResponse);
+
+        roleService.updatePermissions(1L, new UpdateRolePermissionsRequest(Set.of(1L), Set.of(2L)));
+
+        assertThat(role.getPermissions()).containsExactly(permission);
+    }
+
+    @Test
+    void _18_ShouldChangeNothing_WhenABatchNamesAMissingPermission() {
+        when(roleRepository.findById(1L)).thenReturn(Optional.of(role));
+        when(permissionRepository.findAllById(Set.of(9L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> roleService.updatePermissions(1L, new UpdateRolePermissionsRequest(Set.of(9L), null)))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(roleRepository, never()).save(any());
     }
 }

@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.controller;
 
+import com.edgareldy.springsecuritytutorial.dto.user.UpdateUserRolesRequest;
 import com.edgareldy.springsecuritytutorial.dto.common.ApiResponse;
 import com.edgareldy.springsecuritytutorial.dto.common.PageResponse;
 import com.edgareldy.springsecuritytutorial.dto.user.UpdateProfileRequest;
@@ -47,7 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Project : spring-security-tutorial
  */
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
 public class UserController {
 
@@ -79,7 +80,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasPermission('USER', 'DELETE')")
     @Operation(summary = "Delete a user account")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         userService.delete(id);
@@ -87,7 +88,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/lock")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasPermission('USER', 'LOCK')")
     @Operation(summary = "Lock a user account")
     public ResponseEntity<ApiResponse<UserResponse>> lock(@PathVariable Long id) {
         Long currentUserId = userService.findByEmail(currentAuthentication().getName()).id();
@@ -95,10 +96,19 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/unlock")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasPermission('USER', 'LOCK')")
     @Operation(summary = "Unlock a user account")
     public ResponseEntity<ApiResponse<UserResponse>> unlock(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(userService.unlock(id), "User unlocked successfully"));
+    }
+
+    @PatchMapping("/{userId}/roles")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Add and remove roles of a user")
+    public ResponseEntity<ApiResponse<UserResponse>> updateRoles(
+            @PathVariable Long userId, @Valid @RequestBody UpdateUserRolesRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                userService.updateRoles(userId, request), "User roles updated successfully"));
     }
 
     @PostMapping("/{userId}/roles/{roleId}")

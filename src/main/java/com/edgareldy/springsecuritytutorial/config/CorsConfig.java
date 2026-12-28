@@ -1,21 +1,21 @@
 package com.edgareldy.springsecuritytutorial.config;
 
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Allows a local frontend dev server to call the API from the browser
- * during development, where the API and the frontend run on different
- * origins (different ports). Active only under the "dev" profile: prod
- * is expected to define its own, stricter CORS policy when a real
- * frontend origin exists.
+ * Lets local frontends call the API during development. Active only under the
+ * "dev" profile: prod is expected to declare its own, narrower policy.
  * <p>
- * Created by edgar.muhamyangabo on 7/8/26
+ * Created by edgar.muhamyangabo on 12/28/26
  * Author : edgar.muhamyangabo
- * Date : 7/8/26
+ * Date : 12/28/26
  * Project : spring-security-tutorial
  */
 @Configuration
@@ -23,15 +23,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class CorsConfig {
 
     @Bean
-    public WebMvcConfigurer corsConfigurer() {
-        return new WebMvcConfigurer() {
-            @Override
-            public void addCorsMappings(CorsRegistry registry) {
-                registry.addMapping("/api/**")
-                        .allowedOrigins("http://localhost:4200")
-                        .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                        .allowedHeaders("*");
-            }
-        };
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origin-patterns:http://localhost:[*]}") List<String> originPatterns) {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOriginPatterns(originPatterns);
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("*"));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", configuration);
+        return source;
     }
 }

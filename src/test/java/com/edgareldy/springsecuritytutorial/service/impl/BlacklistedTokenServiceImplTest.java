@@ -44,7 +44,7 @@ class BlacklistedTokenServiceImplTest {
         ArgumentCaptor<BlacklistedToken> captor = ArgumentCaptor.forClass(BlacklistedToken.class);
         verify(blacklistedTokenRepository).save(captor.capture());
         assertThat(captor.getValue().getUser()).isEqualTo(user);
-        assertThat(captor.getValue().getToken()).isEqualTo("raw.jwt.value");
+        assertThat(captor.getValue().getToken()).hasSize(64).doesNotContain("raw.jwt.value");
         assertThat(captor.getValue().getJti()).isEqualTo("jti-123");
         assertThat(captor.getValue().getExpiresAt()).isEqualTo(expiresAt);
         assertThat(captor.getValue().getBlacklistedAt()).isNotNull();

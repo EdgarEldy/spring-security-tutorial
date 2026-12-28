@@ -2,76 +2,91 @@ package com.edgareldy.springsecuritytutorial.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.edgareldy.springsecuritytutorial.entity.User;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import java.util.Properties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.scheduling.annotation.Async;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 /**
- * Unit tests for {@link EmailServiceImpl}, with {@link JavaMailSender}
- * mocked. Runs the {@code @Async} methods synchronously (no Spring context
- * involved), asserting on the message content built before the actual send.
+ * Unit tests for {@link EmailServiceImpl}, rendering the real templates.
  * <p>
- * Created by edgar.muhamyangabo on 7/9/26
+ * Created by edgar.muhamyangabo on 12/28/26
  * Author : edgar.muhamyangabo
- * Date : 7/9/26
+ * Date : 12/28/26
  * Project : spring-security-tutorial
  */
 @ExtendWith(MockitoExtension.class)
 class EmailServiceImplTest {
 
-    private static final String BASE_URL = "http://localhost:8080";
-
     @Mock
     private JavaMailSender mailSender;
 
     private EmailServiceImpl emailService;
+    private MimeMessage message;
     private User user;
 
     @BeforeEach
     void setUp() {
-        emailService = new EmailServiceImpl(mailSender, BASE_URL);
-        user = User.builder().id(1L).firstName("Ada").email("ada@example.com").build();
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        SpringTemplateEngine engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(resolver);
+        emailService = new EmailServiceImpl(mailSender, engine, "http://front.test", "noreply@example.com");
+        message = new MimeMessage(Session.getInstance(new Properties()));
+        user = User.builder().firstName("Ada").email("ada@example.com").build();
     }
 
     @Test
-    void _01_ShouldIncludeTokenLink_WhenActivationEmailIsSent() {
-        emailService.sendActivationEmail(user, "raw-token");
+    void _01_ShouldContainTheCode_WhenTheActivationEmailIsSent() throws Exception {
+        when(mailSender.createMimeMessage()).thenReturn(message);
 
-        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender).send(captor.capture());
-        SimpleMailMessage message = captor.getValue();
-        assertThat(message.getTo()).containsExactly("ada@example.com");
-        assertThat(message.getSubject()).isEqualTo("Activate your account");
-        assertThat(message.getText()).contains(BASE_URL + "/api/auth/activate-account?token=raw-token");
+        emailService.sendActivationEmail(user, "123456");
+
+        assertSent("Activate your account", "123456");
     }
 
     @Test
-    void _02_ShouldIncludeTokenLink_WhenPasswordResetEmailIsSent() {
+    void _02_ShouldContainTheFrontendLink_WhenTheResetEmailIsSent() throws Exception {
+        when(mailSender.createMimeMessage()).thenReturn(message);
+
         emailService.sendPasswordResetEmail(user, "reset-token");
 
-        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender).send(captor.capture());
-        SimpleMailMessage message = captor.getValue();
-        assertThat(message.getTo()).containsExactly("ada@example.com");
-        assertThat(message.getSubject()).isEqualTo("Reset your password");
-        assertThat(message.getText()).contains(BASE_URL + "/api/auth/reset-password?token=reset-token");
+        assertSent("Reset your password", "http://front.test/auth/reset-password?token=reset-token");
     }
 
     @Test
-    void _03_ShouldRunOnEmailTaskExecutor_WhenEmailsAreSent() throws NoSuchMethodException {
-        var sendActivation = EmailServiceImpl.class.getMethod("sendActivationEmail", User.class, String.class);
-        var sendReset = EmailServiceImpl.class.getMethod("sendPasswordResetEmail", User.class, String.class);
+    void _03_ShouldContainTheCode_WhenTheResetCodeEmailIsSent() throws Exception {
+        when(mailSender.createMimeMessage()).thenReturn(message);
 
-        assertThat(sendActivation.getAnnotation(org.springframework.scheduling.annotation.Async.class).value())
-                .isEqualTo("emailTaskExecutor");
-        assertThat(sendReset.getAnnotation(org.springframework.scheduling.annotation.Async.class).value())
-                .isEqualTo("emailTaskExecutor");
+        emailService.sendPasswordResetOtpEmail(user, "654321");
+
+        assertSent("Your password reset code", "654321");
+    }
+
+    @Test
+    void _04_ShouldRunOnTheEmailExecutor_WhenEmailsAreSent() throws NoSuchMethodException {
+        for (String name : new String[] {"sendActivationEmail", "sendPasswordResetEmail", "sendPasswordResetOtpEmail"}) {
+            Async async = EmailServiceImpl.class.getMethod(name, User.class, String.class).getAnnotation(Async.class);
+            assertThat(async.value()).isEqualTo("emailTaskExecutor");
+        }
+    }
+
+    private void assertSent(String subject, String expected) throws Exception {
+        verify(mailSender).send(message);
+        message.saveChanges();
+        assertThat(message.getSubject()).isEqualTo(subject);
+        assertThat(message.getContent().toString()).contains(expected);
     }
 }
