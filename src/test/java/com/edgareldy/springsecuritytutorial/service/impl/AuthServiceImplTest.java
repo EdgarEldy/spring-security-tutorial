@@ -3,26 +3,31 @@ package com.edgareldy.springsecuritytutorial.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.edgareldy.springsecuritytutorial.dto.auth.AuthResponse;
 import com.edgareldy.springsecuritytutorial.dto.auth.LoginRequest;
 import com.edgareldy.springsecuritytutorial.dto.auth.RegisterRequest;
 import com.edgareldy.springsecuritytutorial.dto.user.UserRequest;
 import com.edgareldy.springsecuritytutorial.dto.user.UserResponse;
 import com.edgareldy.springsecuritytutorial.entity.User;
-import com.edgareldy.springsecuritytutorial.exception.ResourceNotFoundException;
+import com.edgareldy.springsecuritytutorial.exception.InvalidTokenException;
 import com.edgareldy.springsecuritytutorial.repository.UserRepository;
+import com.edgareldy.springsecuritytutorial.security.JwtService;
 import com.edgareldy.springsecuritytutorial.service.ActivationTokenService;
 import com.edgareldy.springsecuritytutorial.service.BlacklistedTokenService;
 import com.edgareldy.springsecuritytutorial.service.EmailService;
 import com.edgareldy.springsecuritytutorial.service.PasswordResetTokenService;
+import com.edgareldy.springsecuritytutorial.service.RefreshTokenService;
 import com.edgareldy.springsecuritytutorial.service.UserService;
-import com.edgareldy.springsecuritytutorial.security.JwtService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -30,19 +35,20 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
- * Unit tests for {@link AuthServiceImpl}, with every collaborator mocked.
+ * Unit tests for {@link AuthServiceImpl}.
  * <p>
- * Created by edgar.muhamyangabo on 7/10/26
+ * Created by edgar.muhamyangabo on 12/28/26
  * Author : edgar.muhamyangabo
- * Date : 7/10/26
+ * Date : 12/28/26
  * Project : spring-security-tutorial
  */
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
+
+    private static final String EMAIL = "jane@example.com";
 
     @Mock
     private UserService userService;
@@ -60,6 +66,9 @@ class AuthServiceImplTest {
     private BlacklistedTokenService blacklistedTokenService;
 
     @Mock
+    private RefreshTokenService refreshTokenService;
+
+    @Mock
     private EmailService emailService;
 
     @Mock
@@ -71,98 +80,147 @@ class AuthServiceImplTest {
     @InjectMocks
     private AuthServiceImpl authService;
 
+    private User user;
+
+    @BeforeEach
+    void setUp() {
+        user = User.builder().id(1L).email(EMAIL).enabled(true).accountLocked(false).build();
+    }
+
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
     }
 
     @Test
-    void _01_ShouldCreateUserAndSendActivationEmail_WhenUserRegisters() {
-        RegisterRequest request = new RegisterRequest("Jane", "Doe", "jane@example.com", "password1");
-        UserResponse created = new UserResponse(1L, "Jane", "Doe", "jane@example.com", false, false, List.of());
+    void _01_ShouldCreateUserAndSendTheActivationCode_WhenUserRegisters() {
+        RegisterRequest request = new RegisterRequest("Jane", "Doe", EMAIL, "Str0ng-pass!", "Str0ng-pass!");
+        UserResponse created = new UserResponse(1L, "Jane", "Doe", EMAIL, false, false, List.of());
         when(userService.createUser(any(UserRequest.class))).thenReturn(created);
-        User user = User.builder().id(1L).email("jane@example.com").build();
-        when(userRepository.findByEmailIgnoreCase("jane@example.com")).thenReturn(Optional.of(user));
-        when(activationTokenService.generate(user)).thenReturn("activation-token");
+        found();
+        when(activationTokenService.generate(user)).thenReturn("123456");
 
-        UserResponse result = authService.register(request);
+        assertThat(authService.register(request)).isEqualTo(created);
 
-        assertThat(result).isEqualTo(created);
-        verify(emailService).sendActivationEmail(user, "activation-token");
+        verify(emailService).sendActivationEmail(user, "123456");
     }
 
     @Test
-    void _02_ShouldValidateTokenThenEnableAccount_WhenAccountIsActivated() {
-        User user = User.builder().id(1L).email("jane@example.com").build();
-        when(activationTokenService.validate("token")).thenReturn(user);
+    void _02_ShouldSendNothing_WhenResendingForAnActiveAccount() {
+        found();
 
-        authService.activateAccount("token");
+        authService.resendActivation(EMAIL);
+
+        verifyNoInteractions(activationTokenService, emailService);
+    }
+
+    @Test
+    void _03_ShouldEnableTheAccount_WhenTheCodeIsValid() {
+        when(activationTokenService.validate(EMAIL, "123456")).thenReturn(user);
+
+        authService.activateAccount(EMAIL, "123456");
 
         verify(userService).enableAccount(1L);
     }
 
     @Test
-    void _03_ShouldAuthenticateAndReturnToken_WhenLoginIsCalled() {
-        User user = User.builder().id(1L).email("jane@example.com").build();
-        Authentication authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
-        when(authenticationManager.authenticate(any())).thenReturn(authentication);
-        when(jwtService.generateToken(user)).thenReturn("jwt-token");
+    void _04_ShouldReturnBothTokens_WhenLoginSucceeds() {
+        when(authenticationManager.authenticate(any()))
+                .thenReturn(new UsernamePasswordAuthenticationToken(user, null, List.of()));
+        session();
 
-        var response = authService.login(new LoginRequest("jane@example.com", "password1"));
+        AuthResponse response = authService.login(new LoginRequest(EMAIL, "Str0ng-pass!"));
 
-        assertThat(response.token()).isEqualTo("jwt-token");
+        assertThat(response).isEqualTo(new AuthResponse("jwt-token", "Bearer", "refresh-token", 3600));
     }
 
     @Test
-    void _04_ShouldBlacklistToken_WhenLogoutIsCalled() {
-        when(jwtService.extractJti("raw-token")).thenReturn("jti-1");
-        when(jwtService.extractUsername("raw-token")).thenReturn("jane@example.com");
+    void _05_ShouldRotateTheTokens_WhenRefreshing() {
+        when(refreshTokenService.consume("old")).thenReturn(user);
+        session();
+
+        assertThat(authService.refresh("old").refreshToken()).isEqualTo("refresh-token");
+    }
+
+    @Test
+    void _06_ShouldRefuseRefresh_WhenTheAccountIsLocked() {
+        user.setAccountLocked(true);
+        when(refreshTokenService.consume("old")).thenReturn(user);
+
+        assertThatThrownBy(() -> authService.refresh("old")).isInstanceOf(InvalidTokenException.class);
+
+        verify(refreshTokenService, never()).generate(any());
+    }
+
+    @Test
+    void _07_ShouldBlacklistAndRevoke_WhenLoggingOut() {
         Instant expiresAt = Instant.now().plusSeconds(60);
+        when(jwtService.extractJti("raw-token")).thenReturn("jti-1");
+        when(jwtService.extractUsername("raw-token")).thenReturn(EMAIL);
         when(jwtService.extractExpiration("raw-token")).thenReturn(expiresAt);
-        User user = User.builder().id(1L).email("jane@example.com").build();
-        when(userRepository.findByEmailIgnoreCase("jane@example.com")).thenReturn(Optional.of(user));
+        found();
 
         authService.logout("raw-token");
 
         verify(blacklistedTokenService).blacklist(user, "raw-token", "jti-1", expiresAt);
+        verify(refreshTokenService).revokeAll(user);
     }
 
     @Test
-    void _05_ShouldReturnCurrentAuthenticatedUser_WhenMeIsCalled() {
-        Authentication authentication = new UsernamePasswordAuthenticationToken("jane@example.com", null, List.of());
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-        UserResponse response = new UserResponse(1L, "Jane", "Doe", "jane@example.com", true, false, List.of());
-        when(userService.findByEmail("jane@example.com")).thenReturn(response);
+    void _08_ShouldReturnTheCurrentUser_WhenMeIsCalled() {
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(EMAIL, null, List.of()));
+        UserResponse response = new UserResponse(1L, "Jane", "Doe", EMAIL, true, false, List.of());
+        when(userService.findByEmail(EMAIL)).thenReturn(response);
 
         assertThat(authService.me()).isEqualTo(response);
     }
 
     @Test
-    void _06_ShouldGenerateTokenAndSendEmail_WhenForgotPasswordIsRequested() {
-        User user = User.builder().id(1L).email("jane@example.com").build();
-        when(userRepository.findByEmailIgnoreCase("jane@example.com")).thenReturn(Optional.of(user));
-        when(passwordResetTokenService.generate(user)).thenReturn("reset-token");
+    void _09_ShouldStaySilent_WhenTheResetEmailIsUnknown() {
+        when(userRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
 
-        authService.forgotPassword("jane@example.com");
+        authService.forgotPassword(EMAIL);
+
+        verifyNoInteractions(passwordResetTokenService, emailService);
+    }
+
+    @Test
+    void _10_ShouldSendTheLink_WhenTheAccountIsActive() {
+        found();
+        when(passwordResetTokenService.generateLink(user)).thenReturn("reset-token");
+
+        authService.forgotPassword(EMAIL);
 
         verify(emailService).sendPasswordResetEmail(user, "reset-token");
     }
 
     @Test
-    void _07_ShouldThrowException_WhenForgotPasswordUserIsNotFound() {
-        when(userRepository.findByEmailIgnoreCase("missing@example.com")).thenReturn(Optional.empty());
+    void _11_ShouldSendNoCode_WhenOneWasJustSent() {
+        found();
+        when(passwordResetTokenService.canIssueOtp(user)).thenReturn(false);
 
-        assertThatThrownBy(() -> authService.forgotPassword("missing@example.com"))
-                .isInstanceOf(ResourceNotFoundException.class);
+        authService.forgotPasswordWithOtp(EMAIL);
+
+        verifyNoInteractions(emailService);
     }
 
     @Test
-    void _08_ShouldConsumeTokenThenUpdatePassword_WhenPasswordIsReset() {
-        User user = User.builder().id(1L).email("jane@example.com").build();
-        when(passwordResetTokenService.validateAndConsume("token")).thenReturn(user);
+    void _12_ShouldUpdateThePassword_WhenTheResetCodeIsValid() {
+        when(passwordResetTokenService.validateAndConsumeOtp(EMAIL, "123456")).thenReturn(user);
 
-        authService.resetPassword("token", "newPassword1");
+        authService.resetPasswordWithOtp(EMAIL, "123456", "N3w-password!");
 
-        verify(userService).updatePassword(1L, "newPassword1");
+        verify(userService).updatePassword(1L, "N3w-password!");
+    }
+
+    private void found() {
+        when(userRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(user));
+    }
+
+    private void session() {
+        when(jwtService.generateToken(user)).thenReturn("jwt-token");
+        when(jwtService.getExpirationSeconds()).thenReturn(3600L);
+        when(refreshTokenService.generate(user)).thenReturn("refresh-token");
     }
 }
