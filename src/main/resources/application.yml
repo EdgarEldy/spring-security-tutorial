@@ -5,6 +5,10 @@ spring:
     serialization:
       write-dates-as-timestamps: false
 
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
+
 server:
   port: 8080
 

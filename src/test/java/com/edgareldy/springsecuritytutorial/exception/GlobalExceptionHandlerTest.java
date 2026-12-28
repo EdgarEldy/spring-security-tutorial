@@ -1,5 +1,10 @@
 package com.edgareldy.springsecuritytutorial.exception;
 
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.http.HttpMethod;
+import org.springframework.dao.DataIntegrityViolationException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -159,6 +164,51 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody().data().getStatus()).isEqualTo(500);
         assertThat(response.getBody().data().getTitle()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase());
+    }
+
+    @Test
+    void _09_ShouldReturn409_WhenDataIntegrityIsViolated() {
+        ResponseEntity<ApiResponse<ProblemDetail>> response =
+                handler.handleDataIntegrity(new DataIntegrityViolationException("duplicate key"), mockRequest("/api/users"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().success()).isFalse();
+    }
+
+    @Test
+    void _10_ShouldReturn400_WhenRequestIsMalformed() {
+        ResponseEntity<ApiResponse<ProblemDetail>> response =
+                handler.handleMalformedRequest(new IllegalArgumentException("bad"), mockRequest("/api/users"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().success()).isFalse();
+    }
+
+    @Test
+    void _11_ShouldReturn404_WhenRouteIsUnknown() {
+        ResponseEntity<ApiResponse<ProblemDetail>> response =
+                handler.handleUnknownRoute(new NoResourceFoundException(HttpMethod.GET, "nope"), mockRequest("/api/users"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody().success()).isFalse();
+    }
+
+    @Test
+    void _12_ShouldReturn405_WhenMethodIsNotSupported() {
+        ResponseEntity<ApiResponse<ProblemDetail>> response =
+                handler.handleMethodNotSupported(new HttpRequestMethodNotSupportedException("PUT"), mockRequest("/api/users"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(response.getBody().success()).isFalse();
+    }
+
+    @Test
+    void _13_ShouldReturn415_WhenMediaTypeIsNotSupported() {
+        ResponseEntity<ApiResponse<ProblemDetail>> response =
+                handler.handleMediaTypeNotSupported(new HttpMediaTypeNotSupportedException("text"), mockRequest("/api/users"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(response.getBody().success()).isFalse();
     }
 
     private HttpServletRequest mockRequest(String uri) {
