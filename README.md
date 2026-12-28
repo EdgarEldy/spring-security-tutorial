@@ -190,7 +190,8 @@ spring-security-tutorial/
 │   │   │   │   ├── role/ (RoleRequest, RoleResponse)
 │   │   │   │   ├── permission/ (PermissionRequest, PermissionResponse)
 │   │   │   │   └── auth/ (RegisterRequest, LoginRequest, AuthResponse,
-│   │   │   │             ActivateAccountRequest, ForgotPasswordRequest, ResetPasswordRequest)
+│   │   │   │             ActivateAccountRequest, ForgotPasswordRequest, ResetPasswordRequest,
+│   │   │   │             RefreshTokenRequest, ResendActivationRequest, VerifyOtpRequest, ResetPasswordOtpRequest)
 │   │   │   ├── mapper/
 │   │   │   │   ├── UserMapper.java
 │   │   │   │   ├── RoleMapper.java
@@ -217,7 +218,8 @@ spring-security-tutorial/
 │   │   │   │   ├── UserController.java
 │   │   │   │   ├── RoleController.java
 │   │   │   │   ├── PermissionController.java
-│   │   │   │   └── AuthController.java
+│   │   │   │   ├── AuthController.java
+│   │   │   │   └── PasswordResetController.java
 │   │   │   ├── exception/
 │   │   │   │   ├── ResourceNotFoundException.java
 │   │   │   │   ├── BusinessRuleException.java
@@ -241,12 +243,12 @@ spring-security-tutorial/
 │   │       ├── application-test.yml
 │   │       ├── application-prod.yml
 │   │       └── db/migration/
-│   │           └── V1__init_schema.sql
+│   │           └── V1 to V7 (one file per schema change)
 │   └── test/
 │       └── java/com/edgareldy/springsecuritytutorial/
 │           ├── controller/ (MockMvc + spring-security-test tests)
 │           ├── service/ (Mockito unit tests)
-│           ├── security/ (JWT filter and PermissionEvaluator tests)
+│           ├── security/ (JWT account checks and PermissionEvaluator tests)
 │           └── repository/ (@DataJpaTest / Testcontainers tests)
 ├── docker-compose.yml
 ├── Dockerfile
@@ -296,7 +298,7 @@ Every branch ships its tests before its Pull Request is opened, at the layers th
 | Repository | `@DataJpaTest` + Testcontainers (real PostgreSQL) | Derived queries, constraints and fetch graphs against a real schema |
 | Service | JUnit 5 + Mockito | Business rules and orchestration, with every repository dependency mocked |
 | Controller | `@WebMvcTest` / MockMvc | HTTP status codes, payload shape (`ApiResponse<T>`) and authorization rules (401/403) |
-| Security | JUnit 5 + Mockito | JWT handling, the authentication filter and the custom permission evaluator |
+| Security | JUnit 5 + Mockito | JWT handling, the account checks behind a token and the custom permission evaluator |
 
 ### Test naming convention
 
