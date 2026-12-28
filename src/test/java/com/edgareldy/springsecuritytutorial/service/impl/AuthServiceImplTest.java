@@ -188,6 +188,7 @@ class AuthServiceImplTest {
     @Test
     void _10_ShouldSendTheLink_WhenTheAccountIsActive() {
         found();
+        when(passwordResetTokenService.canIssueLink(user)).thenReturn(true);
         when(passwordResetTokenService.generateLink(user)).thenReturn("reset-token");
 
         authService.forgotPassword(EMAIL);

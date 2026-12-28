@@ -119,10 +119,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void forgotPassword(String email) {
-        findActiveUser(email).ifPresent(user -> {
-            String token = passwordResetTokenService.generateLink(user);
-            AfterCommit.run(() -> emailService.sendPasswordResetEmail(user, token));
-        });
+        findActiveUser(email)
+                .filter(passwordResetTokenService::canIssueLink)
+                .ifPresent(user -> {
+                    String token = passwordResetTokenService.generateLink(user);
+                    AfterCommit.run(() -> emailService.sendPasswordResetEmail(user, token));
+                });
     }
 
     @Override
