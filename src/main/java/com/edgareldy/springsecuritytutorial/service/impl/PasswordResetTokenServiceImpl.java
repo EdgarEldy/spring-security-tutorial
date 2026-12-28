@@ -31,6 +31,7 @@ public class PasswordResetTokenServiceImpl implements PasswordResetTokenService 
     private static final Duration LINK_EXPIRATION = Duration.ofHours(1);
     private static final Duration OTP_EXPIRATION = Duration.ofMinutes(5);
     private static final Duration COOLDOWN = Duration.ofMinutes(1);
+    private static final Duration ATTEMPT_WINDOW = Duration.ofHours(1);
     private static final int OTP_LENGTH = 6;
     private static final int MAX_ATTEMPTS = 5;
     private static final String INVALID_CODE = "Invalid reset code";
@@ -53,13 +54,14 @@ public class PasswordResetTokenServiceImpl implements PasswordResetTokenService 
 
     @Override
     @Transactional
+    public boolean canIssueLink(User user) {
+        return canIssue(user, PasswordResetTokenType.LINK);
+    }
+
+    @Override
+    @Transactional
     public boolean canIssueOtp(User user) {
-        Instant now = Instant.now();
-        return passwordResetTokenRepository.findByUserAndType(user, PasswordResetTokenType.OTP)
-                .map(pending -> pending.getExpiryDate().isBefore(now)
-                        || pending.getAttempts() < MAX_ATTEMPTS
-                        && pending.getCreatedAt().plus(COOLDOWN).isBefore(now))
-                .orElse(true);
+        return canIssue(user, PasswordResetTokenType.OTP);
     }
 
     @Override
@@ -89,16 +91,29 @@ public class PasswordResetTokenServiceImpl implements PasswordResetTokenService 
         return user;
     }
 
-    private String save(User user, PasswordResetTokenType type, String rawToken, Duration lifetime) {
-        passwordResetTokenRepository.deleteByUserAndType(user, type);
+    private boolean canIssue(User user, PasswordResetTokenType type) {
+        userRepository.lockById(user.getId());
         Instant now = Instant.now();
-        passwordResetTokenRepository.save(PasswordResetToken.builder()
-                .user(user)
-                .token(rawToken)
-                .type(type)
-                .createdAt(now)
-                .expiryDate(now.plus(lifetime))
-                .build());
+        return passwordResetTokenRepository.findByUserAndType(user, type)
+                .map(pending -> pending.getCreatedAt()
+                        .plus(pending.getAttempts() < MAX_ATTEMPTS ? COOLDOWN : ATTEMPT_WINDOW)
+                        .isBefore(now))
+                .orElse(true);
+    }
+
+    private String save(User user, PasswordResetTokenType type, String rawToken, Duration lifetime) {
+        userRepository.lockById(user.getId());
+        Instant now = Instant.now();
+        PasswordResetToken token = passwordResetTokenRepository.findByUserAndType(user, type)
+                .orElseGet(() -> PasswordResetToken.builder().user(user).type(type).build());
+        // Failed attempts survive a new code, otherwise asking again would reset the limit.
+        if (token.getCreatedAt() == null || token.getCreatedAt().plus(ATTEMPT_WINDOW).isBefore(now)) {
+            token.setAttempts(0);
+        }
+        token.setToken(rawToken);
+        token.setCreatedAt(now);
+        token.setExpiryDate(now.plus(lifetime));
+        passwordResetTokenRepository.save(token);
         return rawToken;
     }
 
