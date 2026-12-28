@@ -225,7 +225,7 @@ spring-security-tutorial/
 │   │   │   │   └── GlobalExceptionHandler.java
 │   │   │   ├── security/
 │   │   │   │   ├── JwtService.java
-│   │   │   │   ├── JwtAuthFilter.java
+│   │   │   │   ├── UserDetailsJwtConverter.java
 │   │   │   │   ├── UserDetailsServiceImpl.java
 │   │   │   │   ├── CustomPermissionEvaluator.java
 │   │   │   │   ├── CustomAuthenticationEntryPoint.java
@@ -415,7 +415,7 @@ Technical foundation shared by the whole project, to be merged first into `devel
   and `UserController`'s ADMIN-only endpoints need `@EnableMethodSecurity` to make
   `@PreAuthorize` effective, both well before a login endpoint or filter chain exist. Each stays
   a small, single-purpose `@Configuration` class; `feature/auth` still owns the
-  `SecurityFilterChain`, `JwtAuthFilter`, and the rest of `SecurityConfig`.
+  `SecurityFilterChain` and the rest of `SecurityConfig`.
 - **`GlobalExceptionHandler` now also maps `AccessDeniedException` to 403.** Both
   `@PreAuthorize` failures and `UserController`'s manual owner check throw it; without
   `SecurityConfig`'s `ExceptionTranslationFilter` (added only in `feature/auth`), nothing else
@@ -504,7 +504,7 @@ Technical foundation shared by the whole project, to be merged first into `devel
   Not explicitly required by this section of the README, but avoids a raw foreign key
   violation surfacing as an unhelpful 500.
 - **`GET /api/v1/roles` and `GET /api/v1/permissions` return a plain `List<T>`, not
-  `PageResponse<T>`**, unlike `GET /api/users`: the README describes these as a plain "list",
+  `PageResponse<T>`**, unlike `GET /api/v1/users`: the README describes these as a plain "list",
   not a paginated one, and both tables are expected to stay small (admin-managed reference
   data).
 - **Role/permission assignment reuses `Set.add`/`Set.remove` return values** (`Permission`,
@@ -529,7 +529,7 @@ This branch does not expose public endpoints: it provides the generation/validat
 - [x] Associated repositories (`findByToken`, `existsByJti`, `deleteAllByExpiresAtBefore`/`deleteAllByExpiryDateBefore` for the cleanup scheduler)
 - [x] `ActivationTokenService` interface + implementation: secure random token generation, expiration (e.g. 24h), validation, `validated_at` marking
 - [x] `PasswordResetTokenService` interface + implementation: generation, expiration (e.g. 1h), invalidation after use
-- [x] `BlacklistedTokenService` interface + implementation: adding a JWT to the blacklist on logout, presence check (`existsByJti`) used by `JwtAuthFilter`
+- [x] `BlacklistedTokenService` interface + implementation: adding a JWT to the blacklist on logout, presence check (`existsByJti`) used by the JWT decoder
 - [x] `EmailService` interface + `EmailServiceImpl` implementation (`spring-boot-starter-mail`), `sendActivationEmail`, `sendPasswordResetEmail` methods, executed asynchronously (`@Async`)
 - [x] `TokenCleanupScheduler` (`scheduler/TokenCleanupScheduler.java`): `@Scheduled(cron = "...")` job that purges expired tokens daily (activation, reset, blacklist)
 - [x] Unit tests (token generation, expiration, validation) and scheduler tests
@@ -572,20 +572,25 @@ Final integration branch: full authentication, depends on `users`, `roles-permis
 
 | Method | URL | Description | Access |
 |---|---|---|---|
-| POST | `/api/auth/register` | Registration (account created disabled + activation email sent) | Public |
-| GET | `/api/auth/activate-account?token=...` | Activates the account via the token received by email | Public |
-| POST | `/api/auth/login` | Authenticates and returns a JWT | Public |
-| POST | `/api/auth/logout` | Adds the current JWT to the blacklist | Authenticated |
-| GET | `/api/auth/me` | Profile of the logged-in user | Authenticated |
-| POST | `/api/auth/forgot-password` | Generates a reset token and sends an email | Public |
-| POST | `/api/auth/reset-password` | Resets the password via the received token | Public |
+| POST | `/api/v1/auth/register` | Registration (disabled account + activation code by email) | Public |
+| POST | `/api/v1/auth/activate-account` | Activates the account with `email` and `otp` | Public |
+| POST | `/api/v1/auth/resend-activation` | Sends a new activation code | Public |
+| POST | `/api/v1/auth/login` | Returns an access token and a refresh token | Public |
+| POST | `/api/v1/auth/refresh-token` | Exchanges a refresh token for a new pair | Public |
+| POST | `/api/v1/auth/logout` | Blacklists the access token and revokes the refresh tokens | Authenticated |
+| GET | `/api/v1/auth/me` | Profile of the logged-in user | Authenticated |
+| POST | `/api/v1/auth/forgot-password` | Emails a reset link | Public |
+| POST | `/api/v1/auth/reset-password` | Resets the password with the emailed token | Public |
+| POST | `/api/v1/password-reset/mobile` | Emails a six digit reset code | Public |
+| POST | `/api/v1/password-reset/verify-otp` | Checks the code without consuming it | Public |
+| POST | `/api/v1/password-reset/confirm-otp` | Resets the password with the code | Public |
 
 ### Tasks
 
 - [x] `JwtService` (`security/JwtService.java`): JWT generation (claims: `sub`, `jti`, `roles`, `permissions`, `iat`, `exp`), signature/expiration validation, claims extraction
-- [x] `JwtAuthFilter` (`OncePerRequestFilter`): extracts the JWT from the `Authorization` header, checks it is not in `blacklisted_tokens` (via `BlacklistedTokenService`), populates the `SecurityContext`
+- [x] OAuth2 resource server: verifies the JWT, rejects blacklisted tokens and loads the current account
 - [x] `UserDetailsServiceImpl`: loads a `User` with its roles/permissions for Spring Security
-- [x] `SecurityConfig` (`SecurityFilterChain`): BCrypt `PasswordEncoder`, `STATELESS` session, CSRF disabled, per-endpoint authorization rules, registration of `JwtAuthFilter`, `CustomPermissionEvaluator`, `CustomAuthenticationEntryPoint` (401), `CustomAccessDeniedHandler` (403)
+- [x] `SecurityConfig` (`SecurityFilterChain`): BCrypt `PasswordEncoder`, `STATELESS` session, CSRF disabled, per-endpoint authorization rules, `CustomPermissionEvaluator`, `CustomAuthenticationEntryPoint` (401), `CustomAccessDeniedHandler` (403)
 - [x] `AuthService` interface + `AuthServiceImpl` implementation orchestrating `UserService`, `ActivationTokenService`, `PasswordResetTokenService`, `BlacklistedTokenService`, `EmailService`, `JwtService`
 - [x] Business rule: refuse login if `enabled=false` (`DisabledException`) or `account_locked=true` (`LockedException`)
 - [x] `AuthController`
@@ -601,9 +606,6 @@ Final integration branch: full authentication, depends on `users`, `roles-permis
   real `User` entity (they need to persist a foreign key or read `getEmail()`/`getId()`
   directly). A service reading its own repository is normal layered architecture, not a breach
   of the contract/impl pattern; only controllers are restricted to service interfaces.
-- **No `ActivateAccountRequest` DTO.** `GET /api/auth/activate-account` takes the token as a
-  query parameter (`@RequestParam String token`), matching how the link emailed to the user
-  works (a clickable URL, not a JSON body), so there is nothing to bind into a record.
 - **`DaoAuthenticationProvider` already enforces the disabled/locked business rule with zero
   extra code.** The auto-configured `AuthenticationManager` (built from the single
   `UserDetailsServiceImpl` + `PasswordEncoder` beans) calls `UserDetails.isEnabled()` /
@@ -611,29 +613,19 @@ Final integration branch: full authentication, depends on `users`, `roles-permis
   `LockedException`, both already mapped to 401 by `GlobalExceptionHandler` since
   `feature/users`. The default `hideUserNotFoundExceptions=true` also converts an unknown
   email into `BadCredentialsException`, avoiding user enumeration for free.
-- **`UserRepository.findByEmailIgnoreCase` gained `@EntityGraph(attributePaths =
-  {"roles", "roles.permissions"})`.** Both `UserDetailsServiceImpl` and `JwtAuthFilter` need
-  `User.getAuthorities()` to work after the Hibernate session used to load the user is closed
-  (the JWT filter runs outside any `@Transactional` boundary); without eagerly fetching
-  `roles`/`roles.permissions`, accessing them later throws `LazyInitializationException`.
-- **`@WebMvcTest` auto-includes `JwtAuthFilter` as a `Filter` bean regardless of
-  `@AutoConfigureMockMvc(addFilters = false)`.** That flag only skips *applying* filters to
-  requests; the bean still has to be constructed to load the context, so its own dependencies
-  (`JwtService`, `BlacklistedTokenService`, `UserDetailsServiceImpl`) need a `@MockitoBean` in
-  every `@WebMvcTest` slice from this branch onward, including the three controller test
-  classes from earlier branches (`UserControllerTest`, `RoleControllerTest`,
-  `PermissionControllerTest`), which broke once `SecurityConfig`/`JwtAuthFilter` were added.
-- **The end-to-end integration test (`AuthFlowIntegrationTest`) fetches the raw
-  activation/reset token by user id, not by email**, when reading it back from the repository
-  after registration. `ActivationToken.user`/`PasswordResetToken.user` are lazy
-  `@ManyToOne` associations; comparing `token.getUser().getId()` against an id already read
-  inside a transaction is safe, but calling `token.getUser().getEmail()` outside any active
-  Hibernate session throws `LazyInitializationException`.
-- **No SMTP server is required for the test suite to pass.** `EmailServiceImpl` runs
-  `@Async`, and the `AsyncUncaughtExceptionHandler` added in `feature/tokens` swallows (and
-  logs) the connection failure against `localhost:25` in the default profile; registration
-  and forgot-password still return 200 and persist their token, so the integration test reads
-  the token straight from the repository instead of an actual mailbox.
+- **`UserRepository.findByEmailIgnoreCase` uses `@EntityGraph(attributePaths =
+  {"roles", "roles.permissions"})`** so that authorities stay readable outside a transaction.
+- **The OAuth2 resource server replaces the handwritten JWT filter.** Signature and expiry
+  (no clock skew) are checked by `NimbusJwtDecoder`, the blacklist is a token validator, and
+  `UserDetailsJwtConverter` refuses disabled or locked accounts and outdated `ver` claims.
+- **A password change revokes every session**: `users.token_version` is incremented and the
+  refresh tokens are deleted.
+- **Forgot password and resend activation always answer 200**, so they do not reveal which
+  addresses are registered. Emails are sent after the transaction commits.
+- **Public authentication endpoints are rate limited** per address and path
+  (`app.rate-limit.*`, 10 calls per minute, HTTP 429). The buckets are held in memory.
+- **Actuator endpoints other than health require the `ADMIN` role.**
+- **`AuthFlowIT` runs with Failsafe** during `mvn verify`, without an SMTP server.
 
 ## Order of work
 
@@ -670,7 +662,9 @@ Final integration branch: full authentication, depends on `users`, `roles-permis
 - JWT authentication (generation, validation, security filter)
 - Fine-grained RBAC authorization (roles, permissions, custom `PermissionEvaluator`, `@PreAuthorize`)
 - Account lifecycle (registration, email activation, locking)
-- Password reset via token
+- Password reset via link or numeric code
+- Refresh token rotation and session revocation
+- Rate limiting of the public endpoints
 - Logout via token blacklist (JWT blacklisting)
 - Aspect-oriented programming (Spring AOP)
 - Scheduled tasks (`@Scheduled`) for cleaning up expired tokens
