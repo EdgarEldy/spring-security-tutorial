@@ -1,5 +1,7 @@
 package com.edgareldy.springsecuritytutorial.dto.auth;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * Response returned by {@code POST /api/auth/login} on success.
  * <p>
