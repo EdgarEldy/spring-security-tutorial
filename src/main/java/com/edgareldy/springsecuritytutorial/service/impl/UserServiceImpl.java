@@ -35,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
+    private static final String DEFAULT_ROLE = "USER";
+
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserMapper userMapper;
@@ -68,6 +70,8 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setEnabled(false);
         user.setAccountLocked(false);
+        user.getRoles().add(roleRepository.findByRoleNameIgnoreCase(DEFAULT_ROLE)
+                .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + DEFAULT_ROLE)));
         return userMapper.toResponse(userRepository.save(user));
     }
 

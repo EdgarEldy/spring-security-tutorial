@@ -133,6 +133,8 @@ class UserServiceImplTest {
         when(userRepository.existsByEmailIgnoreCase("ada@example.com")).thenReturn(false);
         when(userMapper.toEntity(request)).thenReturn(mappedEntity);
         when(passwordEncoder.encode("s3cret!!")).thenReturn("hashed");
+        when(roleRepository.findByRoleNameIgnoreCase("USER"))
+                .thenReturn(Optional.of(Role.builder().id(2L).roleName("USER").build()));
         when(userRepository.save(mappedEntity)).thenReturn(mappedEntity);
         when(userMapper.toResponse(mappedEntity)).thenReturn(userResponse);
 
@@ -142,6 +144,7 @@ class UserServiceImplTest {
         verify(userRepository).save(savedUser.capture());
         assertThat(savedUser.getValue().getPassword()).isEqualTo("hashed");
         assertThat(savedUser.getValue().isEnabled()).isFalse();
+        assertThat(savedUser.getValue().getRoles()).extracting(Role::getRoleName).containsExactly("USER");
         assertThat(savedUser.getValue().isAccountLocked()).isFalse();
     }
 
@@ -332,6 +335,16 @@ class UserServiceImplTest {
         when(roleRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.removeRole(1L, 99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void _25_ShouldThrowNotFound_WhenDefaultRoleIsMissing() {
+        UserRequest request = new UserRequest("Ada", "Lovelace", "ada@example.com", "s3cret!!");
+        when(userMapper.toEntity(request)).thenReturn(User.builder().build());
+        when(roleRepository.findByRoleNameIgnoreCase("USER")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.createUser(request))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 }
