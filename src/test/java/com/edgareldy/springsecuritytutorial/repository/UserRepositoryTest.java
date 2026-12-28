@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.repository;
 
+import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.edgareldy.springsecuritytutorial.entity.User;
@@ -26,6 +27,9 @@ class UserRepositoryTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUp() {
@@ -59,5 +63,17 @@ class UserRepositoryTest {
     void _03_ShouldReflectCurrentData_WhenCheckingEmailExists() {
         assertThat(userRepository.existsByEmailIgnoreCase("grace@example.com")).isTrue();
         assertThat(userRepository.existsByEmailIgnoreCase("unknown@example.com")).isFalse();
+    }
+
+    @Test
+    void _04_ShouldDeleteOwnedTokens_WhenUserIsDeleted() {
+        User user = userRepository.findByEmailIgnoreCase("ada@example.com").orElseThrow();
+        jdbcTemplate.update("INSERT INTO activation_tokens (user_id, token, created_at) VALUES (?, 't', NOW())",
+                user.getId());
+
+        userRepository.delete(user);
+        userRepository.flush();
+
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM activation_tokens", Long.class)).isZero();
     }
 }
