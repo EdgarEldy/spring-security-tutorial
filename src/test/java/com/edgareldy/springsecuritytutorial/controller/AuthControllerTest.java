@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.controller;
 
+import com.edgareldy.springsecuritytutorial.dto.auth.ActivateAccountRequest;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -72,7 +73,7 @@ class AuthControllerTest {
 
     @Test
     void _02_ShouldRejectRegistration_WhenPayloadIsInvalid() throws Exception {
-        RegisterRequest request = new RegisterRequest("", "", "not-an-email", "short");
+        RegisterRequest request = new RegisterRequest("", "", "not-an-email", "short", "other");
 
         mockMvc.perform(post("/api/v1/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -84,23 +85,27 @@ class AuthControllerTest {
 
     @Test
     void _03_ShouldDelegateToService_WhenAccountIsActivated() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/activate-account").param("token", "activation-token"))
+        mockMvc.perform(post("/api/v1/auth/activate-account")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new ActivateAccountRequest("jane@example.com", "123456"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
 
-        verify(authService).activateAccount("activation-token");
+        verify(authService).activateAccount("jane@example.com", "123456");
     }
 
     @Test
     void _04_ShouldReturnToken_WhenLoginSucceeds() throws Exception {
         LoginRequest request = new LoginRequest("jane@example.com", "password1");
-        when(authService.login(any(LoginRequest.class))).thenReturn(new AuthResponse("jwt-token"));
+        when(authService.login(any(LoginRequest.class))).thenReturn(new AuthResponse("jwt-token", "Bearer", "refresh-token", 3600));
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.token").value("jwt-token"));
+                .andExpect(jsonPath("$.data.token").value("jwt-token"))
+                .andExpect(jsonPath("$.data.refresh_token").value("refresh-token"));
     }
 
     @Test
@@ -138,13 +143,13 @@ class AuthControllerTest {
 
     @Test
     void _08_ShouldDelegateToService_WhenPasswordIsReset() throws Exception {
-        ResetPasswordRequest request = new ResetPasswordRequest("reset-token", "newPassword1");
+        ResetPasswordRequest request = new ResetPasswordRequest("reset-token", "N3w-password!", "N3w-password!");
 
         mockMvc.perform(post("/api/v1/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
 
-        verify(authService).resetPassword("reset-token", "newPassword1");
+        verify(authService).resetPassword("reset-token", "N3w-password!");
     }
 }
