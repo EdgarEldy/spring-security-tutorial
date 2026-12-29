@@ -1,6 +1,7 @@
 package com.edgareldy.springsecuritytutorial.aspect;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -77,6 +78,31 @@ class LoggingAspectTest {
         assertThat(loggedMessages()).anyMatch(message -> message.contains("plain-result"));
     }
 
+    @Test
+    void _04_ShouldMaskEmail_WhenExceptionMessageQuotesAnAddress() throws Throwable {
+        ProceedingJoinPoint joinPoint = fakeJoinPoint(FakeGenericService.class,
+                "describe", new Class<?>[] {String.class}, new Object[] {"plain-value"}, "unused-result");
+        when(joinPoint.proceed()).thenThrow(new IllegalStateException("Email ada@example.com is already in use"));
+
+        assertThatThrownBy(() -> loggingAspect.logServiceCall(joinPoint)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(loggedMessages()).noneMatch(message -> message.contains("ada@example.com"));
+    }
+
+    @Test
+    void _05_ShouldMaskRecordComponents_WhenRecordsAreInACollection() throws Throwable {
+        ProceedingJoinPoint joinPoint = fakeJoinPoint(FakeGenericService.class,
+                "describe", new Class<?>[] {String.class}, new Object[] {java.util.List.of(new FakeContact("ada@example.com"))},
+                "unused-result");
+
+        loggingAspect.logServiceCall(joinPoint);
+
+        assertThat(loggedMessages()).noneMatch(message -> message.contains("ada@example.com"));
+    }
+
+    record FakeContact(String email) {
+    }
+
     private java.util.List<String> loggedMessages() {
         return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
     }
@@ -123,5 +149,15 @@ class LoggingAspectTest {
         public String describe(String label) {
             return "unused";
         }
+    }
+
+    @Test
+    void _06_ShouldMaskNames_WhenTheyAreArgumentNames() throws Exception {
+        java.lang.reflect.Method method = LoggingAspect.class.getDeclaredMethod("isSensitiveName", String.class);
+        method.setAccessible(true);
+
+        assertThat(method.invoke(new LoggingAspect(), "firstName")).isEqualTo(true);
+        assertThat(method.invoke(new LoggingAspect(), "lastName")).isEqualTo(true);
+        assertThat(method.invoke(new LoggingAspect(), "roleName")).isEqualTo(false);
     }
 }

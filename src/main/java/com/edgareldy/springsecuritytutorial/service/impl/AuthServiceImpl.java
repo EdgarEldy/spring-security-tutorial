@@ -1,5 +1,8 @@
 package com.edgareldy.springsecuritytutorial.service.impl;
 
+import java.util.Optional;
+import com.edgareldy.springsecuritytutorial.service.RefreshTokenService;
+import com.edgareldy.springsecuritytutorial.exception.InvalidTokenException;
 import com.edgareldy.springsecuritytutorial.dto.auth.AuthResponse;
 import com.edgareldy.springsecuritytutorial.dto.auth.LoginRequest;
 import com.edgareldy.springsecuritytutorial.dto.auth.RegisterRequest;
@@ -47,6 +50,7 @@ public class AuthServiceImpl implements AuthService {
     private final ActivationTokenService activationTokenService;
     private final PasswordResetTokenService passwordResetTokenService;
     private final BlacklistedTokenService blacklistedTokenService;
+    private final RefreshTokenService refreshTokenService;
     private final EmailService emailService;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
@@ -56,16 +60,25 @@ public class AuthServiceImpl implements AuthService {
     public UserResponse register(RegisterRequest request) {
         UserResponse created = userService.createUser(
                 new UserRequest(request.firstName(), request.lastName(), request.email(), request.password()));
-        User user = getUserOrThrow(created.email());
-        String token = activationTokenService.generate(user);
-        emailService.sendActivationEmail(user, token);
+        sendActivationCode(getUserOrThrow(created.email()));
         return created;
     }
 
+    // The public endpoints below answer the same way whether or not the account
+    // exists, so they cannot be used to find out who is registered.
     @Override
     @Transactional
-    public void activateAccount(String token) {
-        User user = activationTokenService.validate(token);
+    public void resendActivation(String email) {
+        userRepository.findByEmailIgnoreCase(email)
+                .filter(user -> !user.isEnabled() && user.isAccountNonLocked())
+                .filter(activationTokenService::canIssue)
+                .ifPresent(this::sendActivationCode);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public void activateAccount(String email, String otp) {
+        User user = activationTokenService.validate(email, otp);
         userService.enableAccount(user.getId());
     }
 
@@ -73,8 +86,17 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse login(LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.email(), request.password()));
-        User user = (User) authentication.getPrincipal();
-        return new AuthResponse(jwtService.generateToken(user));
+        return openSession((User) authentication.getPrincipal());
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public AuthResponse refresh(String refreshToken) {
+        User user = refreshTokenService.consume(refreshToken);
+        if (!user.isEnabled() || !user.isAccountNonLocked()) {
+            throw new InvalidTokenException("Invalid refresh token");
+        }
+        return openSession(user);
     }
 
     @Override
@@ -85,6 +107,7 @@ public class AuthServiceImpl implements AuthService {
         Instant expiresAt = jwtService.extractExpiration(rawToken);
         User user = getUserOrThrow(email);
         blacklistedTokenService.blacklist(user, rawToken, jti, expiresAt);
+        refreshTokenService.revokeAll(user);
     }
 
     @Override
@@ -96,16 +119,58 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void forgotPassword(String email) {
-        User user = getUserOrThrow(email);
-        String token = passwordResetTokenService.generate(user);
-        emailService.sendPasswordResetEmail(user, token);
+        findActiveUser(email)
+                .filter(passwordResetTokenService::canIssueLink)
+                .ifPresent(user -> {
+                    String token = passwordResetTokenService.generateLink(user);
+                    AfterCommit.run(() -> emailService.sendPasswordResetEmail(user, token));
+                });
     }
 
     @Override
     @Transactional
+    public void forgotPasswordWithOtp(String email) {
+        findActiveUser(email)
+                .filter(passwordResetTokenService::canIssueOtp)
+                .ifPresent(user -> {
+                    String otp = passwordResetTokenService.generateOtp(user);
+                    AfterCommit.run(() -> emailService.sendPasswordResetOtpEmail(user, otp));
+                });
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public void verifyResetOtp(String email, String otp) {
+        passwordResetTokenService.verifyOtp(email, otp);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
     public void resetPassword(String token, String newPassword) {
         User user = passwordResetTokenService.validateAndConsume(token);
         userService.updatePassword(user.getId(), newPassword);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public void resetPasswordWithOtp(String email, String otp, String newPassword) {
+        User user = passwordResetTokenService.validateAndConsumeOtp(email, otp);
+        userService.updatePassword(user.getId(), newPassword);
+    }
+
+    private void sendActivationCode(User user) {
+        String otp = activationTokenService.generate(user);
+        AfterCommit.run(() -> emailService.sendActivationEmail(user, otp));
+    }
+
+    private AuthResponse openSession(User user) {
+        return new AuthResponse(jwtService.generateToken(user), "Bearer",
+                refreshTokenService.generate(user), jwtService.getExpirationSeconds());
+    }
+
+    private Optional<User> findActiveUser(String email) {
+        return userRepository.findByEmailIgnoreCase(email)
+                .filter(user -> user.isEnabled() && user.isAccountNonLocked());
     }
 
     private User getUserOrThrow(String email) {

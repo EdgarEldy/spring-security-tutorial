@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Activate your account</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #374151;">
+    <h1 style="font-size: 20px;">Activate your account</h1>
+    <p>Hello <strong th:text="${firstName}">there</strong>,</p>
+    <p>Enter this code to activate your account.</p>
+    <p style="font-size: 28px; letter-spacing: 6px;" th:text="${code}">000000</p>
+    <p style="font-size: 13px; color: #6B7280;">The code expires in 15 minutes.</p>
+</body>
+</html>

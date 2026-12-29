@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Project : spring-security-tutorial
  */
 @RestController
-@RequestMapping("/api/permissions")
+@RequestMapping("/api/v1/permissions")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
 public class PermissionController {

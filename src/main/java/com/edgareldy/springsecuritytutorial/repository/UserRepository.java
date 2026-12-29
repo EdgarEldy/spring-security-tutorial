@@ -1,5 +1,9 @@
 package com.edgareldy.springsecuritytutorial.repository;
 
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import com.edgareldy.springsecuritytutorial.entity.User;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -32,7 +36,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * returned by this method has a fully usable
      * {@link User#getAuthorities()} even after the transaction/session
      * that loaded it has closed (e.g. once {@code UserDetailsServiceImpl}
-     * hands it back to {@code JwtAuthFilter}).
+     * hands it to the JWT converter).
      */
     @EntityGraph(attributePaths = {"roles", "roles.permissions"})
     Optional<User> findByEmailIgnoreCase(String email);
@@ -40,4 +44,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByRoles_Id(Long roleId);
+
+    /** Serialises token issuing for one account. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> lockById(@Param("id") Long id);
 }

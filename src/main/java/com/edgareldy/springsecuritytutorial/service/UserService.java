@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.service;
 
+import com.edgareldy.springsecuritytutorial.dto.user.UpdateUserRolesRequest;
 import com.edgareldy.springsecuritytutorial.dto.common.PageResponse;
 import com.edgareldy.springsecuritytutorial.dto.user.UpdateProfileRequest;
 import com.edgareldy.springsecuritytutorial.dto.user.UserRequest;
@@ -41,4 +42,6 @@ public interface UserService {
     UserResponse enableAccount(Long id);
 
     void updatePassword(Long id, String rawNewPassword);
+
+    UserResponse updateRoles(Long userId, UpdateUserRolesRequest request);
 }

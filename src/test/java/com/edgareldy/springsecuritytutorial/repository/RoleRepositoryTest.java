@@ -37,25 +37,25 @@ class RoleRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        permission = permissionRepository.save(Permission.builder().resource("PRODUCT").action("WRITE").build());
+        permission = permissionRepository.save(Permission.builder().resource("REPORT").action("WRITE").build());
         roleRepository.save(Role.builder()
-                .roleName("ADMIN")
+                .roleName("AUDITOR")
                 .permissions(new HashSet<>(Set.of(permission)))
                 .build());
     }
 
     @Test
     void _01_ShouldReturnMatchingRole_WhenFindingByRoleName() {
-        assertThat(roleRepository.findByRoleNameIgnoreCase("admin"))
+        assertThat(roleRepository.findByRoleNameIgnoreCase("auditor"))
                 .isPresent()
                 .get()
                 .extracting(Role::getRoleName)
-                .isEqualTo("ADMIN");
+                .isEqualTo("AUDITOR");
     }
 
     @Test
     void _02_ShouldReflectCurrentData_WhenCheckingRoleNameExists() {
-        assertThat(roleRepository.existsByRoleNameIgnoreCase("ADMIN")).isTrue();
+        assertThat(roleRepository.existsByRoleNameIgnoreCase("AUDITOR")).isTrue();
         assertThat(roleRepository.existsByRoleNameIgnoreCase("unknown")).isFalse();
     }
 
@@ -66,7 +66,7 @@ class RoleRepositoryTest {
 
     @Test
     void _04_ShouldReturnFalse_WhenPermissionIsUnassigned() {
-        Permission other = permissionRepository.save(Permission.builder().resource("USER").action("DELETE").build());
+        Permission other = permissionRepository.save(Permission.builder().resource("REPORT").action("DELETE").build());
 
         assertThat(roleRepository.existsByPermissions_Id(other.getId())).isFalse();
     }

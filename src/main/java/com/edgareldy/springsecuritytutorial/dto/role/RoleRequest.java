@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.dto.role;
 
+import jakarta.validation.constraints.Size;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 
@@ -18,6 +19,7 @@ public record RoleRequest(
 
         @JsonProperty("role_name")
         @NotBlank(message = "Role name must not be blank")
+        @Size(max = 50, message = "Role name must be at most 50 characters long")
         String roleName
 ) {
 

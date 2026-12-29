@@ -23,9 +23,6 @@ import com.edgareldy.springsecuritytutorial.dto.user.UpdateProfileRequest;
 import com.edgareldy.springsecuritytutorial.dto.user.UserResponse;
 import com.edgareldy.springsecuritytutorial.exception.BusinessRuleException;
 import com.edgareldy.springsecuritytutorial.exception.ResourceNotFoundException;
-import com.edgareldy.springsecuritytutorial.security.JwtService;
-import com.edgareldy.springsecuritytutorial.security.UserDetailsServiceImpl;
-import com.edgareldy.springsecuritytutorial.service.BlacklistedTokenService;
 import com.edgareldy.springsecuritytutorial.service.UserService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -43,11 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * {@link UserService} mocked. Servlet filters are disabled (no CSRF/default
  * auth noise), but {@link MethodSecurityConfig} is imported so
  * {@code @PreAuthorize} is genuinely enforced against the
- * {@code @WithMockUser} principal in each test. {@code JwtService},
- * {@code BlacklistedTokenService} and {@code UserDetailsServiceImpl} are
- * mocked purely so the context loads, since {@code @WebMvcTest}
- * auto-includes {@code JwtAuthFilter} as a {@code Filter} bean regardless
- * of {@code addFilters}.
+ * {@code @WithMockUser} principal in each test.
  * <p>
  * Created by edgar.muhamyangabo on 7/9/26
  * Author : edgar.muhamyangabo
@@ -68,15 +61,6 @@ class UserControllerTest {
     @MockitoBean
     private UserService userService;
 
-    @MockitoBean
-    private JwtService jwtService;
-
-    @MockitoBean
-    private BlacklistedTokenService blacklistedTokenService;
-
-    @MockitoBean
-    private UserDetailsServiceImpl userDetailsService;
-
     private static UserResponse owner() {
         return new UserResponse(1L, "Ada", "Lovelace", "ada@example.com", true, false, List.of());
     }
@@ -91,7 +75,7 @@ class UserControllerTest {
         PageResponse<UserResponse> page = new PageResponse<>(List.of(owner()), 0, 20, 1, 1);
         when(userService.findAll(any())).thenReturn(page);
 
-        mockMvc.perform(get("/api/users"))
+        mockMvc.perform(get("/api/v1/users"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].email").value("ada@example.com"))
                 .andExpect(jsonPath("$.data.total_elements").value(1))
@@ -101,7 +85,7 @@ class UserControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _02_ShouldReturn403_WhenNonAdminListsUsers() throws Exception {
-        mockMvc.perform(get("/api/users"))
+        mockMvc.perform(get("/api/v1/users"))
                 .andExpect(status().isForbidden());
     }
 
@@ -111,7 +95,7 @@ class UserControllerTest {
         when(userService.findByEmail("ada@example.com")).thenReturn(owner());
         when(userService.findById(1L)).thenReturn(owner());
 
-        mockMvc.perform(get("/api/users/1"))
+        mockMvc.perform(get("/api/v1/users/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.email").value("ada@example.com"));
     }
@@ -125,7 +109,7 @@ class UserControllerTest {
                 new UserResponse(1L, "Ada", "Lovelace", "ada@example.com", true, false, List.of(adminRole));
         when(userService.findById(1L)).thenReturn(withRole);
 
-        mockMvc.perform(get("/api/users/1"))
+        mockMvc.perform(get("/api/v1/users/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.roles[0].role_name").value("ADMIN"))
                 .andExpect(jsonPath("$.data.roles[0].permissions[0].resource").value("USER"))
@@ -137,7 +121,7 @@ class UserControllerTest {
     void _05_ShouldReturn403_WhenNonOwnerNonAdminReadsUser() throws Exception {
         when(userService.findByEmail("eve@example.com")).thenReturn(someoneElse());
 
-        mockMvc.perform(get("/api/users/1"))
+        mockMvc.perform(get("/api/v1/users/1"))
                 .andExpect(status().isForbidden());
 
         verify(userService, never()).findById(any());
@@ -148,7 +132,7 @@ class UserControllerTest {
     void _06_ShouldReturn200_WhenAdminReadsUserWithoutOwnerLookup() throws Exception {
         when(userService.findById(1L)).thenReturn(owner());
 
-        mockMvc.perform(get("/api/users/1"))
+        mockMvc.perform(get("/api/v1/users/1"))
                 .andExpect(status().isOk());
 
         verify(userService, never()).findByEmail(any());
@@ -162,7 +146,7 @@ class UserControllerTest {
         when(userService.findByEmail("ada@example.com")).thenReturn(owner());
         when(userService.updateProfile(eq(1L), any())).thenReturn(updated);
 
-        mockMvc.perform(put("/api/users/1")
+        mockMvc.perform(put("/api/v1/users/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -175,7 +159,7 @@ class UserControllerTest {
         UpdateProfileRequest request = new UpdateProfileRequest("Ada", "Byron");
         when(userService.findByEmail("eve@example.com")).thenReturn(someoneElse());
 
-        mockMvc.perform(put("/api/users/1")
+        mockMvc.perform(put("/api/v1/users/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isForbidden());
@@ -189,7 +173,7 @@ class UserControllerTest {
         when(userService.findByEmail("ada@example.com")).thenReturn(owner());
         UpdateProfileRequest blank = new UpdateProfileRequest(" ", "");
 
-        mockMvc.perform(put("/api/users/1")
+        mockMvc.perform(put("/api/v1/users/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(blank)))
                 .andExpect(status().isBadRequest());
@@ -202,16 +186,16 @@ class UserControllerTest {
         when(userService.updateProfile(eq(99L), any()))
                 .thenThrow(new ResourceNotFoundException("User not found with id 99"));
 
-        mockMvc.perform(put("/api/users/99")
+        mockMvc.perform(put("/api/v1/users/99")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUser(authorities = {"ROLE_ADMIN", "PERMISSION_USER:DELETE"})
     void _11_ShouldReturn200_WhenAdminDeletesUser() throws Exception {
-        mockMvc.perform(delete("/api/users/1"))
+        mockMvc.perform(delete("/api/v1/users/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
@@ -219,48 +203,48 @@ class UserControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _12_ShouldReturn403_WhenNonAdminDeletesUser() throws Exception {
-        mockMvc.perform(delete("/api/users/1"))
+        mockMvc.perform(delete("/api/v1/users/1"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN", username = "admin@example.com")
+    @WithMockUser(authorities = {"ROLE_ADMIN", "PERMISSION_USER:LOCK"}, username = "admin@example.com")
     void _13_ShouldReturn200_WhenAdminLocksUser() throws Exception {
         UserResponse admin = new UserResponse(2L, "Admin", "Person", "admin@example.com", true, false, List.of());
         UserResponse locked = new UserResponse(1L, "Ada", "Lovelace", "ada@example.com", true, true, List.of());
         when(userService.findByEmail("admin@example.com")).thenReturn(admin);
         when(userService.lock(1L, 2L)).thenReturn(locked);
 
-        mockMvc.perform(patch("/api/users/1/lock"))
+        mockMvc.perform(patch("/api/v1/users/1/lock"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.account_locked").value(true));
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN", username = "admin@example.com")
+    @WithMockUser(authorities = {"ROLE_ADMIN", "PERMISSION_USER:LOCK"}, username = "admin@example.com")
     void _14_ShouldReturn422_WhenAdminLocksThemselves() throws Exception {
         UserResponse admin = new UserResponse(1L, "Admin", "Person", "admin@example.com", true, false, List.of());
         when(userService.findByEmail("admin@example.com")).thenReturn(admin);
         when(userService.lock(1L, 1L)).thenThrow(new BusinessRuleException("An admin cannot lock their own account"));
 
-        mockMvc.perform(patch("/api/users/1/lock"))
+        mockMvc.perform(patch("/api/v1/users/1/lock"))
                 .andExpect(status().isUnprocessableEntity());
     }
 
     @Test
     @WithMockUser(roles = "USER")
     void _15_ShouldReturn403_WhenNonAdminLocksUser() throws Exception {
-        mockMvc.perform(patch("/api/users/1/lock"))
+        mockMvc.perform(patch("/api/v1/users/1/lock"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUser(authorities = {"ROLE_ADMIN", "PERMISSION_USER:LOCK"})
     void _16_ShouldReturn200_WhenAdminUnlocksUser() throws Exception {
         UserResponse unlocked = new UserResponse(1L, "Ada", "Lovelace", "ada@example.com", true, false, List.of());
         when(userService.unlock(1L)).thenReturn(unlocked);
 
-        mockMvc.perform(patch("/api/users/1/unlock"))
+        mockMvc.perform(patch("/api/v1/users/1/unlock"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.account_locked").value(false));
     }
@@ -268,7 +252,7 @@ class UserControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _17_ShouldReturn403_WhenNonAdminUnlocksUser() throws Exception {
-        mockMvc.perform(patch("/api/users/1/unlock"))
+        mockMvc.perform(patch("/api/v1/users/1/unlock"))
                 .andExpect(status().isForbidden());
     }
 
@@ -280,7 +264,7 @@ class UserControllerTest {
                 new UserResponse(1L, "Ada", "Lovelace", "ada@example.com", true, false, List.of(adminRole));
         when(userService.assignRole(1L, 2L)).thenReturn(withRole);
 
-        mockMvc.perform(post("/api/users/1/roles/2"))
+        mockMvc.perform(post("/api/v1/users/1/roles/2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.roles[0].role_name").value("ADMIN"));
     }
@@ -288,7 +272,7 @@ class UserControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _19_ShouldReturn403_WhenNonAdminAssignsRole() throws Exception {
-        mockMvc.perform(post("/api/users/1/roles/2"))
+        mockMvc.perform(post("/api/v1/users/1/roles/2"))
                 .andExpect(status().isForbidden());
     }
 
@@ -298,7 +282,7 @@ class UserControllerTest {
         when(userService.assignRole(1L, 2L))
                 .thenThrow(new BusinessRuleException("Role 2 is already assigned to user 1"));
 
-        mockMvc.perform(post("/api/users/1/roles/2"))
+        mockMvc.perform(post("/api/v1/users/1/roles/2"))
                 .andExpect(status().isUnprocessableEntity());
     }
 
@@ -307,7 +291,7 @@ class UserControllerTest {
     void _21_ShouldReturn200_WhenAdminRemovesRole() throws Exception {
         when(userService.removeRole(1L, 2L)).thenReturn(owner());
 
-        mockMvc.perform(delete("/api/users/1/roles/2"))
+        mockMvc.perform(delete("/api/v1/users/1/roles/2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
@@ -315,7 +299,7 @@ class UserControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void _22_ShouldReturn403_WhenNonAdminRemovesRole() throws Exception {
-        mockMvc.perform(delete("/api/users/1/roles/2"))
+        mockMvc.perform(delete("/api/v1/users/1/roles/2"))
                 .andExpect(status().isForbidden());
     }
 
@@ -325,7 +309,16 @@ class UserControllerTest {
         when(userService.removeRole(1L, 2L))
                 .thenThrow(new BusinessRuleException("Role 2 is not assigned to user 1"));
 
-        mockMvc.perform(delete("/api/users/1/roles/2"))
+        mockMvc.perform(delete("/api/v1/users/1/roles/2"))
                 .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void _24_ShouldReturn403_WhenAdminLacksTheDeletePermission() throws Exception {
+        mockMvc.perform(delete("/api/v1/users/2"))
+                .andExpect(status().isForbidden());
+
+        verify(userService, never()).delete(any());
     }
 }

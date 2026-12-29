@@ -1,0 +1,117 @@
+@baseUrl = http://localhost:{{port}}/api/v1
+# Paste the token returned by login.
+@authToken = replace-me
+
+### Health (public)
+GET http://localhost:{{port}}/actuator/health
+
+### Register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{ "first_name": "Ada", "last_name": "Lovelace", "email": "ada@example.com", "password": "DemoPassword123!", "confirm_password": "DemoPassword123!" }
+
+### Activate
+# The code is in the email, visible in MailHog on port 8025.
+POST {{baseUrl}}/auth/activate-account
+Content-Type: application/json
+
+{ "email": "ada@example.com", "otp": "000000" }
+
+### Send a new activation code
+POST {{baseUrl}}/auth/resend-activation
+Content-Type: application/json
+
+{ "email": "ada@example.com" }
+
+### Login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "ada@example.com", "password": "DemoPassword123!" }
+
+### Refresh the tokens
+POST {{baseUrl}}/auth/refresh-token
+Content-Type: application/json
+
+{ "refresh_token": "replace-me" }
+
+### Current user
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{authToken}}
+
+### Logout
+POST {{baseUrl}}/auth/logout
+Authorization: Bearer {{authToken}}
+
+### Ask for a reset link
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "ada@example.com" }
+
+### Reset with the emailed token
+POST {{baseUrl}}/auth/reset-password
+Content-Type: application/json
+
+{ "token": "replace-me", "new_password": "OtherPassword123!", "confirm_password": "OtherPassword123!" }
+
+### Ask for a reset code
+POST {{baseUrl}}/password-reset/mobile
+Content-Type: application/json
+
+{ "email": "ada@example.com" }
+
+### Check the reset code
+POST {{baseUrl}}/password-reset/verify-otp
+Content-Type: application/json
+
+{ "email": "ada@example.com", "otp": "000000" }
+
+### Reset with the code
+POST {{baseUrl}}/password-reset/confirm-otp
+Content-Type: application/json
+
+{ "email": "ada@example.com", "otp": "000000", "new_password": "OtherPassword123!", "confirm_password": "OtherPassword123!" }
+
+### List users (ADMIN)
+# Create an admin with APP_BOOTSTRAP_ADMIN_EMAIL and APP_BOOTSTRAP_ADMIN_PASSWORD.
+GET {{baseUrl}}/users?page=0&size=10
+Authorization: Bearer {{authToken}}
+
+### Update the roles of a user (ADMIN)
+PATCH {{baseUrl}}/users/2/roles
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{ "add": [1], "remove": [] }
+
+### Lock a user
+PATCH {{baseUrl}}/users/2/lock
+Authorization: Bearer {{authToken}}
+
+### Unlock a user
+PATCH {{baseUrl}}/users/2/unlock
+Authorization: Bearer {{authToken}}
+
+### List roles (ADMIN)
+GET {{baseUrl}}/roles
+Authorization: Bearer {{authToken}}
+
+### Create a role (ADMIN)
+POST {{baseUrl}}/roles
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{ "role_name": "AUDITOR" }
+
+### List permissions (ADMIN)
+GET {{baseUrl}}/permissions
+Authorization: Bearer {{authToken}}
+
+### Update the permissions of a role (ADMIN)
+PATCH {{baseUrl}}/roles/3/permissions
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{ "add": [1], "remove": [] }

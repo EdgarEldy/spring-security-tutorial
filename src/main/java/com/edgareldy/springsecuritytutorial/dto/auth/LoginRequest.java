@@ -3,7 +3,7 @@ package com.edgareldy.springsecuritytutorial.dto.auth;
 import jakarta.validation.constraints.NotBlank;
 
 /**
- * Payload accepted by {@code POST /api/auth/login}.
+ * Payload accepted by {@code POST /api/v1/auth/login}.
  * <p>
  * Created by edgar.muhamyangabo on 7/10/26
  * Author : edgar.muhamyangabo

@@ -40,6 +40,9 @@ public interface UserMapper {
     UserResponse toDetailResponse(User user, List<RoleResponse> roles);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "tokenVersion", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "password", ignore = true)
     @Mapping(target = "enabled", ignore = true)
     @Mapping(target = "accountLocked", ignore = true)
@@ -47,6 +50,9 @@ public interface UserMapper {
     User toEntity(UserRequest request);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "tokenVersion", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "email", ignore = true)
     @Mapping(target = "password", ignore = true)
     @Mapping(target = "enabled", ignore = true)

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Generates and parses the JWTs issued on login and consumed by
- * {@code JwtAuthFilter} on every subsequent request. Claims: {@code sub}
+ * the resource server on every subsequent request. Claims: {@code sub}
  * (email), {@code jti} (random id, used for blacklisting on logout),
  * {@code roles}, {@code permissions}, {@code iat}, {@code exp}.
  * <p>
@@ -27,6 +27,12 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class JwtService {
+
+    /** Claim compared with the user token version on every request. */
+    public static final String VERSION_CLAIM = "ver";
+
+    /** An email can be registered again after a deletion, the id cannot. */
+    public static final String USER_ID_CLAIM = "uid";
 
     private final SecretKey key;
     private final long expirationMs;
@@ -56,10 +62,16 @@ public class JwtService {
                 .id(secureTokenGenerator.generate())
                 .claim("roles", roles)
                 .claim("permissions", permissions)
+                .claim(VERSION_CLAIM, user.getTokenVersion())
+                .claim(USER_ID_CLAIM, user.getId())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expirationMs)))
                 .signWith(key)
                 .compact();
+    }
+
+    public long getExpirationSeconds() {
+        return expirationMs / 1000;
     }
 
     public String extractUsername(String token) {

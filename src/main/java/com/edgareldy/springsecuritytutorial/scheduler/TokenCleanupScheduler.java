@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.scheduler;
 
+import com.edgareldy.springsecuritytutorial.repository.RefreshTokenRepository;
 import com.edgareldy.springsecuritytutorial.repository.ActivationTokenRepository;
 import com.edgareldy.springsecuritytutorial.repository.BlacklistedTokenRepository;
 import com.edgareldy.springsecuritytutorial.repository.PasswordResetTokenRepository;
@@ -35,6 +36,7 @@ public class TokenCleanupScheduler {
     private final ActivationTokenRepository activationTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final BlacklistedTokenRepository blacklistedTokenRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     @Scheduled(cron = DAILY_AT_3AM)
     @Transactional
@@ -55,5 +57,12 @@ public class TokenCleanupScheduler {
     public void purgeExpiredBlacklistedTokens() {
         blacklistedTokenRepository.deleteAllByExpiresAtBefore(Instant.now());
         log.info("Purged expired blacklisted tokens");
+    }
+
+    @Scheduled(cron = DAILY_AT_3AM)
+    @Transactional
+    public void purgeExpiredRefreshTokens() {
+        refreshTokenRepository.deleteAllByExpiresAtBefore(Instant.now());
+        log.info("Purged expired refresh tokens");
     }
 }

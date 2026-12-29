@@ -1,5 +1,6 @@
 package com.edgareldy.springsecuritytutorial.config;
 
+import org.springframework.retry.annotation.EnableRetry;
 import java.lang.reflect.Method;
 import java.util.concurrent.Executor;
 import org.slf4j.Logger;
@@ -32,6 +33,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
  */
 @Configuration
 @EnableAsync
+@EnableRetry
 public class AsyncConfig implements AsyncConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(AsyncConfig.class);
@@ -43,6 +45,8 @@ public class AsyncConfig implements AsyncConfigurer {
         executor.setMaxPoolSize(5);
         executor.setQueueCapacity(50);
         executor.setThreadNamePrefix("email-");
+        // A saturated mail server must not turn a request into an error.
+        executor.setRejectedExecutionHandler((task, pool) -> log.error("Email queue is full, message dropped"));
         executor.initialize();
         return executor;
     }
@@ -53,6 +57,7 @@ public class AsyncConfig implements AsyncConfigurer {
     }
 
     private void handleUncaughtException(Throwable ex, Method method, Object... params) {
-        log.error("Unhandled exception in async method '{}': {}", method.getName(), ex.getMessage(), ex);
+        // The message of a mail failure often quotes the recipient address.
+        log.error("Unhandled {} in async method '{}'", ex.getClass().getSimpleName(), method.getName());
     }
 }
